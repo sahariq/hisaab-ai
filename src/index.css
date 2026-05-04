@@ -1,0 +1,220 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --radius: 1.75rem;
+    --radius-sm: 1rem;
+    --radius-md: 1.25rem;
+    --radius-lg: 1.5rem;
+    
+    /* Core Colors */
+    --background: #0F0608;
+    --foreground: #F5F5F5;
+    --card: #1A0D12;
+    --card-foreground: #F5F5F5;
+    
+    /* Brand */
+    --primary: #FF6370;
+    --primary-foreground: #0F0608;
+    --accent: #FEADF0;
+    --accent-foreground: #0F0608;
+    
+    /* Status */
+    --halal: #4ADE80;
+    --doubtful: #FACC15;
+    --haram: #EF4444;
+    
+    /* Neutral */
+    --muted: #2A1A1E;
+    --muted-foreground: #A0A0A0;
+    --border: rgba(255, 99, 112, 0.25);
+    --input: rgba(255, 255, 255, 0.06);
+    
+    /* Gradients */
+    --gradient-primary: linear-gradient(135deg, #FF6370 0%, #FEADF0 100%);
+    --gradient-glow: radial-gradient(circle at 30% 20%, rgba(255,99,112,0.12), transparent 60%),
+                     radial-gradient(circle at 80% 10%, rgba(254,173,240,0.08), transparent 70%);
+    --gradient-border: linear-gradient(135deg, #FF6370 0%, #FEADF0 100%);
+  }
+
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--background);
+    background-image: var(--gradient-glow);
+    background-attachment: fixed;
+    color: var(--foreground);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@layer components {
+  /* Glass Cards */
+  .glass-card {
+    background: rgba(26, 13, 18, 0.75);
+    backdrop-filter: blur(20px);
+    border: 1px solid;
+    border-image: linear-gradient(135deg, rgba(255,99,112,0.35), rgba(254,173,240,0.35)) 1;
+    border-radius: var(--radius-lg);
+  }
+
+  .glass-hero {
+    background: rgba(26, 13, 18, 0.85);
+    backdrop-filter: blur(24px);
+    border: 1px solid;
+    border-image: linear-gradient(135deg, rgba(255,99,112,0.6), rgba(254,173,240,0.6)) 1;
+    border-radius: var(--radius);
+  }
+
+  /* Gradient Border */
+  .gradient-border {
+    position: relative;
+    background: rgba(26, 13, 18, 0.85);
+    backdrop-filter: blur(24px);
+    border-radius: var(--radius);
+  }
+
+  .gradient-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--gradient-primary);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Card with Gradient Border */
+  .card-gradient-border {
+    position: relative;
+    background: rgba(26, 13, 18, 0.75);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .card-gradient-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, #FF6370 0%, #FEADF0 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Gradient Text */
+  .gradient-text {
+    background: var(--gradient-primary);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Badges */
+  .badge-halal {
+    background-color: rgba(74, 222, 128, 0.12);
+    color: var(--halal);
+    border: 1px solid rgba(74, 222, 128, 0.3);
+  }
+
+  .badge-doubtful {
+    background-color: rgba(250, 204, 21, 0.12);
+    color: var(--doubtful);
+    border: 1px solid rgba(250, 204, 21, 0.3);
+  }
+
+  /* Hover Lift */
+  .hover-lift {
+    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .hover-lift:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 40px -10px rgb(255 99 112 / 0.3),
+                0 0 20px -5px rgb(254 173 240 / 0.2);
+  }
+}
+
+@layer utilities {
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pulse-dot {
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6); }
+    70% { box-shadow: 0 0 0 12px rgba(74, 222, 128, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+  }
+
+  /* Smooth scrollbar */
+  .custom-scroll::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  
+  .custom-scroll::-webkit-scrollbar-track {
+    background: rgba(255,255,255,0.05);
+  }
+  
+  .custom-scroll::-webkit-scrollbar-thumb {
+    background: linear-gradient(to bottom, #FF6370, #FEADF0);
+    border-radius: 20px;
+  }
+
+  /* Input Focus */
+  .input-focus {
+    transition: all 0.2s ease;
+  }
+  
+  .input-focus:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(255, 99, 112, 0.2);
+  }
+
+  /* Gradient Border Utility */
+  .border-gradient {
+    position: relative;
+    background: rgba(26, 13, 18, 0.75);
+    border: 1px solid transparent;
+    background-image: 
+      linear-gradient(rgba(26, 13, 18, 0.75), rgba(26, 13, 18, 0.75)),
+      linear-gradient(135deg, #FF6370 0%, #FEADF0 100%);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+  }
+
+  .border-gradient-sm {
+    position: relative;
+    background: rgba(26, 13, 18, 0.5);
+    border: 1px solid transparent;
+    background-image: 
+      linear-gradient(rgba(26, 13, 18, 0.5), rgba(26, 13, 18, 0.5)),
+      linear-gradient(135deg, #FF6370 0%, #FEADF0 100%);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+  }
+}

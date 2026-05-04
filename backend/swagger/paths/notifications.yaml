@@ -1,0 +1,43 @@
+/api/notifications/history:
+  get:
+    tags:
+      - Notifications
+    summary: Get user notification history
+    security:
+      - bearerAuth: []
+    responses:
+      200:
+        description: Notification history retrieved
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                data:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      type:
+                        type: string
+                      message:
+                        type: string
+                      read:
+                        type: boolean
+                      createdAt:
+                        type: string
+
+/api/notifications/unsubscribe:
+  put:
+    tags:
+      - Notifications
+    summary: Unsubscribe from email notifications
+    security:
+      - bearerAuth: []
+    responses:
+      200:
+        description: Unsubscribed successfully

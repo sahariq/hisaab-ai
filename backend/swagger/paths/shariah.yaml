@@ -1,0 +1,114 @@
+/api/shariah/check/{symbol}:
+  get:
+    tags:
+      - Shariah
+    summary: Check Shariah compliance for a stock
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: symbol
+        in: path
+        required: true
+        schema:
+          type: string
+    responses:
+      200:
+        description: Compliance status retrieved
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                data:
+                  type: object
+                  properties:
+                    symbol:
+                      type: string
+                    status:
+                      type: string
+                      enum: [HALAL, DOUBTFUL, HARAM]
+                    complianceScore:
+                      type: number
+                    debtRatio:
+                      type: number
+                    interestIncomeRatio:
+                      type: number
+                    purificationAmount:
+                      type: number
+
+/api/shariah/portfolio/{id}:
+  get:
+    tags:
+      - Shariah
+    summary: Check entire portfolio for Shariah compliance
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    responses:
+      200:
+        description: Portfolio compliance summary
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                data:
+                  type: object
+                  properties:
+                    halalRatio:
+                      type: number
+                    halalCount:
+                      type: integer
+                    doubtfulCount:
+                      type: integer
+                    haramCount:
+                      type: integer
+                    totalPurification:
+                      type: number
+                    breakdown:
+                      type: array
+
+/api/shariah/purify:
+  post:
+    tags:
+      - Shariah
+    summary: Calculate purification amount
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              portfolioId:
+                type: integer
+    responses:
+      200:
+        description: Purification calculated
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                data:
+                  type: object
+                  properties:
+                    totalPurification:
+                      type: number
+                    breakdown:
+                      type: array
+                    suggestedCharities:
+                      type: array

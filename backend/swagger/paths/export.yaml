@@ -1,0 +1,57 @@
+/api/portfolio/{id}/export/csv:
+  get:
+    tags:
+      - Export
+    summary: Generate CSV export token
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    responses:
+      200:
+        description: Export token generated
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                data:
+                  type: object
+                  properties:
+                    token:
+                      type: string
+                    downloadUrl:
+                      type: string
+                    expiresIn:
+                      type: string
+
+/api/export/download/{token}:
+  get:
+    tags:
+      - Export
+    summary: Download exported file
+    description: Download CSV or PDF file using export token (valid for 15 minutes)
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+    responses:
+      200:
+        description: File downloaded successfully
+        content:
+          text/csv:
+            schema:
+              type: string
+          application/pdf:
+            schema:
+              type: string
+      404:
+        description: Token expired or invalid

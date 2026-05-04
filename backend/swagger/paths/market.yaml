@@ -1,0 +1,94 @@
+/api/market/live/{symbol}:
+  get:
+    tags:
+      - Market
+    summary: Get live price for a stock
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: symbol
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Stock symbol (e.g., MARI, ENGRO)
+    responses:
+      200:
+        description: Live price retrieved
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketData'
+      404:
+        description: Symbol not found
+
+/api/market/kse100:
+  get:
+    tags:
+      - Market
+    summary: Get KSE-100 index value
+    security:
+      - bearerAuth: []
+    responses:
+      200:
+        description: KSE-100 index data
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                data:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      example: KSE-100
+                    value:
+                      type: number
+                      example: 78452.50
+                    change:
+                      type: number
+                    changePercent:
+                      type: number
+
+/api/market/kmi30:
+  get:
+    tags:
+      - Market
+    summary: Get KMI-30 Shariah index value
+    security:
+      - bearerAuth: []
+    responses:
+      200:
+        description: KMI-30 index data
+
+/api/market/top-movers:
+  get:
+    tags:
+      - Market
+    summary: Get top gainers and losers
+    security:
+      - bearerAuth: []
+    responses:
+      200:
+        description: Top movers retrieved
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                data:
+                  type: object
+                  properties:
+                    gainers:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/MarketData'
+                    losers:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/MarketData'
