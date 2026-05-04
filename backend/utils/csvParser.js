@@ -1,8 +1,8 @@
-import csv from 'csv-parse/sync';
+import { parse } from 'csv-parse/sync';
 
 export const parseCSV = (fileContent) => {
   try {
-    const records = csv.parse(fileContent, {
+    const records = parse(fileContent, {
       columns: true,
       skip_empty_lines: true,
       trim: true,

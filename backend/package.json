@@ -7,6 +7,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "migrate": "node scripts/migrate-db.js",
+    "seed": "node scripts/seed-data.js",
+    "seed:clear": "node scripts/seed-data.js --clear",
+    "health": "node scripts/healthcheck.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [
@@ -35,7 +39,11 @@
     "pg": "^8.11.3",
     "redis": "^4.6.12",
     "socket.io": "^4.8.3",
-    "uuid": "^9.0.1"
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1",
+    "uuid": "^9.0.1",
+    "winston": "^3.19.0",
+    "winston-daily-rotate-file": "^5.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.0.2"

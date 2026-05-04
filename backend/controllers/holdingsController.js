@@ -490,3 +490,6 @@ export const getHoldingsByPortfolio = async (req, res) => {
     client.release();
   }
 };
+
+// Alias for routes that import with the shorter name
+export const getHoldings = getHoldingsByPortfolio;

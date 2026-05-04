@@ -25,6 +25,9 @@ export const authMiddleware = (req, res, next) => {
   }
 };
 
+// Alias used by many route files
+export const authenticate = authMiddleware;
+
 export const optionalAuth = (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;

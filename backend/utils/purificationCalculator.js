@@ -6,7 +6,7 @@
 
 import { pool } from '../config/database.js';
 import logger from '../utils/logger.js';
-import { sendPurificationReminder } from './notificationService.js';
+import { sendPurificationAlertEmail as sendPurificationReminder } from './notificationService.js';
 
 /**
  * Calculate purification amount for a portfolio

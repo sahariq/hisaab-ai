@@ -17,4 +17,5 @@ pool.on('error', (err) => {
   console.error('Unexpected error on idle client', err);
 });
 
+export { pool };
 export default pool;

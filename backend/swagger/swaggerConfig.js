@@ -146,7 +146,7 @@ const options = {
           type: 'object',
           required: ['message'],
           properties: {
-            message: { type: 'string', example: 'What's the outlook for MARI stock?' },
+            message: { type: 'string', example: "What is the outlook for MARI stock?" },
             conversationHistory: {
               type: 'array',
               items: {

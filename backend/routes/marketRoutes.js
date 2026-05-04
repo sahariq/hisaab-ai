@@ -5,7 +5,7 @@
 
 import express from 'express';
 import { authenticate } from '../middleware/auth.js';
-import { rateLimit } from 'express-rate-limit';
+import { marketRateLimiter } from '../middleware/rateLimiter.js';
 import {
   getLiveStockPrice,
   getKSE100,
@@ -19,16 +19,9 @@ import {
 
 const router = express.Router();
 
-// Rate limiting for market endpoints (60 requests per minute)
-const marketLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 60,
-  message: { success: false, message: 'Too many market data requests, please slow down.' }
-});
-
 // All market routes require authentication
 router.use(authenticate);
-router.use(marketLimiter);
+router.use(marketRateLimiter);
 
 /**
  * @route   GET /api/market/live/:symbol
