@@ -5,6 +5,8 @@ Track your holdings, screen each stock against the six PSX KMI Shariah criteria,
 
 [![CI](https://github.com/sahariq/hisaab-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/sahariq/hisaab-ai/actions/workflows/ci.yml)
 
+**Live demo:** [hisaabai-web.onrender.com](https://hisaabai-web.onrender.com). Click *Explore with the demo account*. Free hosting sleeps when idle, so the first load can take about a minute.
+
 ![Dashboard](docs/screenshots/dashboard.png)
 
 ## Why
