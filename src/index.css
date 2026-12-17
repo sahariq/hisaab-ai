@@ -127,20 +127,49 @@
     .ticker { overflow-x: auto; }
   }
 
-  /* Biggest-moves strip: loops like the ticker, pauses for hover or keyboard focus. */
-  .carousel-track {
-    animation: ticker 36s linear infinite;
+  /* Chart draw-in: the line traces left to right while the fill is revealed behind it. */
+  .chart-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: chart-draw 1.6s cubic-bezier(0.45, 0, 0.25, 1) forwards;
   }
 
-  /* Cards fade as they slide past the panel's sides instead of being cut off. */
-  .carousel {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  .chart-reveal {
+    transform-box: fill-box;
+    transform-origin: left;
+    animation: chart-reveal 1.6s cubic-bezier(0.45, 0, 0.25, 1) forwards;
   }
 
-  .carousel:hover .carousel-track,
-  .carousel:focus-within .carousel-track {
-    animation-play-state: paused;
+  @keyframes chart-draw {
+    to { stroke-dashoffset: 0; }
+  }
+
+  @keyframes chart-reveal {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  /* Button whose fill sweeps left to right from navy to the brand crimson on hover/focus. */
+  .btn-sweep {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .btn-sweep::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, var(--wine), var(--crimson) 60%, var(--coral));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 450ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .btn-sweep:hover::before,
+  .btn-sweep:focus-visible::before {
+    transform: scaleX(1);
   }
 
   /* Raised cards: a deep navy shadow lifts them off the white panel. */
@@ -160,10 +189,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .carousel-track { animation: none; }
-    .carousel { overflow-x: auto; }
-    .carousel-dup { display: none; }
     .mover-card { transition: none; }
+    .chart-draw { animation: none; stroke-dashoffset: 0; }
+    .chart-reveal { animation: none; }
+    .btn-sweep::before { transition: none; }
   }
 
   .no-scrollbar {

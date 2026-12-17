@@ -157,7 +157,7 @@ function PortfolioPanel({ stats, onAdd }) {
       </dl>
 
       <div className="mt-auto pt-8">
-        <Button asChild className="h-12 w-full text-[15px]">
+        <Button asChild className="btn-sweep h-12 w-full text-[15px] hover:bg-primary">
           <Link to="/portfolio">Manage portfolio</Link>
         </Button>
       </div>
@@ -198,27 +198,21 @@ function SectorMix({ holdings, total }) {
 function MoverCard({ quote: q, hidden = false }) {
   const up = q.changePercent >= 0;
   return (
-    <li aria-hidden={hidden || undefined}>
+    <li aria-hidden={hidden || undefined} className="min-w-0 shrink-0 basis-[calc(50%-6px)]">
       <Link
         to={`/shariah?symbol=${q.symbol}`}
         tabIndex={hidden ? -1 : undefined}
         aria-label={`${q.symbol}, ${formatPrice(q.price)} rupees, ${formatPct(q.changePercent)} today. See its KMI screening.`}
-        className="mover-card panel-dark block w-48 rounded-[22px] p-4 ring-1 ring-white/[0.06]"
+        className="mover-card panel-dark block rounded-[22px] p-4 ring-1 ring-white/[0.06]"
       >
         <div className="flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-xs font-semibold">{q.symbol.slice(0, 2)}</span>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold">{q.symbol.slice(0, 2)}</span>
           <div className="min-w-0">
             <p className="text-sm font-medium">{q.symbol}</p>
             <p className="truncate text-[11px] text-white/55">{q.name}</p>
           </div>
         </div>
-        <Sparkline
-          data={q.sparkline}
-          width={160}
-          height={72}
-          className="mt-5"
-          colors={{ up: 'var(--coral)', down: 'var(--coral)' }}
-        />
+        <Sparkline data={q.sparkline} width={160} height={72} fluid className="mt-5" colors={{ up: 'var(--coral)', down: 'var(--coral)' }} />
         <p className="mt-1 text-[10px] text-white/40">30 days</p>
         <p className="figure mt-2 text-2xl font-medium">{formatPrice(q.price)}</p>
         <p className={`text-xs ${up ? 'text-[#4ADE9B]' : 'text-[#FF7A7A]'}`}>
@@ -229,6 +223,13 @@ function MoverCard({ quote: q, hidden = false }) {
   );
 }
 
+const ADVANCE_MS = 3200;
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Two cards in view; every few seconds it snaps one card along. The first two cards are
+ * repeated at the end so the loop wraps without a visible jump. Pauses on hover and focus.
+ */
 function Trending({ quotes }) {
   const trending = useMemo(
     () => [...quotes].sort((a, b) => Math.abs(b.changePercent) - Math.abs(a.changePercent)).slice(0, 6),
@@ -238,6 +239,29 @@ function Trending({ quotes }) {
     up: quotes.filter((q) => q.changePercent > 0).length,
     down: quotes.filter((q) => q.changePercent < 0).length,
   };
+  const count = trending.length;
+  const [index, setIndex] = useState(0);
+  const [animate, setAnimate] = useState(true);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused || count < 3 || reducedMotion()) return undefined;
+    const id = setInterval(() => setIndex((i) => i + 1), ADVANCE_MS);
+    return () => clearInterval(id);
+  }, [paused, count]);
+
+  // After sliding onto the repeated cards, jump back to the real first card without animating.
+  const onTransitionEnd = () => {
+    if (index >= count) {
+      setAnimate(false);
+      setIndex(0);
+      requestAnimationFrame(() => requestAnimationFrame(() => setAnimate(true)));
+    }
+  };
+
+  const active = count ? index % count : 0;
+  const slides = count > 2 ? [...trending, ...trending.slice(0, 2)] : trending;
+
   return (
     <section className="panel flex min-w-0 flex-col p-5 pb-0 sm:p-6 sm:pb-0" aria-labelledby="trending-title">
       <div className="flex items-center justify-between">
@@ -255,16 +279,37 @@ function Trending({ quotes }) {
         ]}
         label="Stocks rising and falling today"
       />
-      {/* The strip is wider and taller than the panel, so the cards break out of its edges. */}
-      <div className="carousel no-scrollbar relative z-10 -mx-7 -mb-[64px] mt-auto overflow-hidden px-7 pb-12 pt-6 sm:-mx-8 sm:px-8">
-        <div className="carousel-track flex w-max">
-          <ul className="flex gap-3 pr-3">
-            {trending.map((q) => <MoverCard key={q.symbol} quote={q} />)}
-          </ul>
-          <ul className="carousel-dup flex gap-3 pr-3" aria-hidden="true">
-            {trending.map((q) => <MoverCard key={q.symbol} quote={q} hidden />)}
-          </ul>
+
+      {count > 2 && (
+        <div className="mt-5 flex justify-end gap-1.5" role="group" aria-label="Choose a card">
+          {trending.map((q, i) => (
+            <button
+              key={q.symbol}
+              type="button"
+              onClick={() => { setAnimate(true); setIndex(i); }}
+              aria-label={`Show ${q.symbol}`}
+              aria-current={active === i || undefined}
+              className={`h-1.5 rounded-full transition-all ${active === i ? 'w-5 bg-frame' : 'w-1.5 bg-border hover:bg-muted-foreground'}`}
+            />
+          ))}
         </div>
+      )}
+
+      {/* Taller than the panel's padding allows, so the cards break out of its bottom edge. */}
+      <div
+        className="relative z-10 -mb-[64px] mt-auto overflow-x-hidden pb-12 pt-4"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onFocus={() => setPaused(true)}
+        onBlur={() => setPaused(false)}
+      >
+        <ul
+          className={`flex gap-3 ${animate ? 'transition-transform duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none' : ''}`}
+          style={{ transform: `translateX(calc(${index} * (-50% - 6px)))` }}
+          onTransitionEnd={onTransitionEnd}
+        >
+          {slides.map((q, i) => <MoverCard key={`${q.symbol}-${i}`} quote={q} hidden={i >= count} />)}
+        </ul>
       </div>
     </section>
   );
@@ -348,7 +393,7 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-[1500px] p-4 sm:p-6 lg:px-8">
-      <div className="grid gap-4 xl:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <div className="space-y-4 xl:col-span-8">
           <div className="grid gap-4 sm:grid-cols-3">
             <StatTile icon={TrendingUp} title="Total return">
@@ -373,7 +418,7 @@ export default function Dashboard() {
           <PortfolioPanel stats={stats} onAdd={addHolding} />
         </div>
 
-        <div className="grid gap-4 xl:col-span-12 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 xl:col-span-12 lg:grid-cols-3">
           <SectorMix holdings={holdings} total={stats.total} />
           <Trending quotes={quotes} />
           <TopHoldings holdings={stats.top} />

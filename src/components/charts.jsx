@@ -39,6 +39,9 @@ export function AreaChart({ points, height = 260, formatValue = (v) => v.toLocal
   const [ref, width] = useWidth();
   const [active, setActive] = useState(null);
   const gradientId = useId();
+  const clipId = useId();
+  // Changes whenever the series does, so the draw-in animation replays on open and on range change.
+  const drawKey = points.length ? `${points[0].date}-${points.length}` : 'empty';
 
   const pad = { top: 16, right: 8, bottom: 28, left: 8 };
   const geometry = useMemo(() => {
@@ -122,8 +125,22 @@ export function AreaChart({ points, height = 260, formatValue = (v) => v.toLocal
               </g>
             );
           })}
-          <path d={geometry.area} fill={`url(#${gradientId})`} />
-          <path d={geometry.line} fill="none" stroke="var(--coral)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          <g key={drawKey}>
+            <clipPath id={clipId}>
+              <rect className="chart-reveal" x="0" y="0" width={width} height={height} />
+            </clipPath>
+            <path d={geometry.area} fill={`url(#${gradientId})`} clipPath={`url(#${clipId})`} />
+            <path
+              className="chart-draw"
+              d={geometry.line}
+              pathLength="1"
+              fill="none"
+              stroke="var(--coral)"
+              strokeWidth="2"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          </g>
           {ticks.map((t) => (
             <text
               key={t.index}
@@ -162,7 +179,7 @@ export function AreaChart({ points, height = 260, formatValue = (v) => v.toLocal
 }
 
 /** Tiny trend line. Colour carries direction; pair it with a signed % next to it. */
-export function Sparkline({ data, width = 96, height = 32, up, strokeWidth = 2, className = '', colors = { up: 'var(--gain)', down: 'var(--loss)' } }) {
+export function Sparkline({ data, width = 96, height = 32, up, strokeWidth = 2, className = '', fluid = false, colors = { up: 'var(--gain)', down: 'var(--loss)' } }) {
   if (!data || data.length < 2) return <div style={{ width, height }} className={className} />;
   const min = Math.min(...data);
   const max = Math.max(...data);
@@ -172,8 +189,23 @@ export function Sparkline({ data, width = 96, height = 32, up, strokeWidth = 2, 
     .join('');
   const rising = up ?? data.at(-1) >= data[0];
   return (
-    <svg width={width} height={height} className={className} aria-hidden="true">
-      <path d={d} fill="none" stroke={rising ? colors.up : colors.down} strokeWidth={strokeWidth} strokeLinejoin="round" strokeLinecap="round" />
+    <svg
+      width={fluid ? '100%' : width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio={fluid ? 'none' : undefined}
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d={d}
+        fill="none"
+        stroke={rising ? colors.up : colors.down}
+        strokeWidth={strokeWidth}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
     </svg>
   );
 }
