@@ -10,6 +10,7 @@ import {
 import { PageLoader, ErrorState } from '@/components/StateViews';
 import { SegmentedBar, Sparkline } from '@/components/charts';
 import StatusBadge from '@/components/StatusBadge';
+import SymbolCombobox from '@/components/SymbolCombobox';
 import CountUp from '@/components/CountUp';
 import usePortfolio from '@/hooks/usePortfolio';
 import useQuotes from '@/hooks/useQuotes';
@@ -179,7 +180,16 @@ function AddHoldingDialog({ open, onOpenChange, portfolioId, onAdded }) {
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="symbol">Symbol</Label>
-            <Input id="symbol" placeholder="e.g. ENGRO" value={form.symbol} onChange={update('symbol')} onBlur={lookupPrice} required autoFocus />
+            <SymbolCombobox
+              id="symbol"
+              placeholder="Search a ticker or company, e.g. Lucky"
+              value={form.symbol}
+              onChange={update('symbol')}
+              onBlur={lookupPrice}
+              onPick={(q) => setForm((f) => ({ ...f, symbol: q.symbol, currentPrice: String(q.price) }))}
+              required
+              autoFocus
+            />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
