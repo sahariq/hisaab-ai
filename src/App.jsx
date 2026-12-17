@@ -38,8 +38,8 @@ function RailLink({ item }) {
       aria-label={item.label}
       title={item.label}
       className={({ isActive }) =>
-        `group relative grid h-11 w-11 place-items-center rounded-full transition-colors ${
-          isActive ? 'bg-white text-frame' : 'bg-white/[0.07] text-white/70 hover:bg-white/15 hover:text-white'
+        `group relative z-10 grid h-11 w-11 place-items-center rounded-full transition-colors duration-300 ${
+          isActive ? 'text-frame' : 'bg-white/[0.07] text-white/70 hover:bg-white/15 hover:text-white'
         }`
       }
     >
@@ -81,7 +81,8 @@ function TickerSearch() {
 function AppLayout({ children }) {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
-  const title = menuItems.find((m) => pathname.startsWith(m.path))?.label ?? 'HisaabAI';
+  const activeIndex = menuItems.findIndex((m) => pathname.startsWith(m.path));
+  const title = menuItems[activeIndex]?.label ?? 'HisaabAI';
   const initials = `${user?.firstName?.[0] ?? ''}${user?.lastName?.[0] ?? ''}`.toUpperCase() || 'U';
 
   return (
@@ -89,7 +90,14 @@ function AppLayout({ children }) {
       {/* Icon rail (tablet and up) */}
       <aside className="hidden md:flex w-[84px] shrink-0 flex-col items-center py-5">
         <Logo className="h-10 w-10" />
-        <nav className="mt-auto mb-auto flex flex-col gap-3" aria-label="Main">
+        <nav className="relative mt-auto mb-auto flex flex-col gap-3" aria-label="Main">
+          {activeIndex >= 0 && (
+            <span
+              className="rail-indicator absolute left-0 top-0 h-11 w-11 rounded-full bg-white"
+              style={{ transform: `translateY(${activeIndex * 56}px)` }}
+              aria-hidden="true"
+            />
+          )}
           {menuItems.map((item) => <RailLink key={item.path} item={item} />)}
         </nav>
         <button
@@ -122,7 +130,7 @@ function AppLayout({ children }) {
             </div>
           </header>
           <TickerTape />
-          <main className="min-h-0 flex-1 overflow-y-auto pb-20 md:pb-0">{children}</main>
+          <main key={pathname} className="page-enter min-h-0 flex-1 overflow-y-auto pb-20 md:pb-0">{children}</main>
         </div>
       </div>
 

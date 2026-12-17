@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { PageLoader, ErrorState } from '@/components/StateViews';
 import { AreaChart, SegmentedBar, Sparkline } from '@/components/charts';
 import StatusBadge from '@/components/StatusBadge';
+import CountUp from '@/components/CountUp';
 import usePortfolio from '@/hooks/usePortfolio';
 import useQuotes from '@/hooks/useQuotes';
 import { getIndexHistory } from '@/api/market';
@@ -119,7 +120,7 @@ function PortfolioPanel({ stats, onAdd }) {
       </div>
 
       <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="figure text-[44px] leading-none font-medium">{formatPKR(stats.total)}</p>
+        <p className="figure text-[44px] leading-none font-medium"><CountUp value={stats.total} format={formatPKR} duration={1400} /></p>
         <p className={`text-sm ${stats.gain >= 0 ? 'text-gain' : 'text-loss'}`}>{formatPct(stats.gainPct)} all time</p>
       </div>
 
@@ -157,7 +158,7 @@ function PortfolioPanel({ stats, onAdd }) {
       </dl>
 
       <div className="mt-auto pt-8">
-        <Button asChild className="btn-sweep h-12 w-full text-[15px] hover:bg-primary">
+        <Button asChild className="h-12 w-full text-[15px]">
           <Link to="/portfolio">Manage portfolio</Link>
         </Button>
       </div>
@@ -263,7 +264,7 @@ function Trending({ quotes }) {
   const slides = count > 2 ? [...trending, ...trending.slice(0, 2)] : trending;
 
   return (
-    <section className="panel flex min-w-0 flex-col p-5 pb-0 sm:p-6 sm:pb-0" aria-labelledby="trending-title">
+    <section className="panel flex min-w-0 flex-col p-5 pb-2 sm:p-6 sm:pb-3" aria-labelledby="trending-title">
       <div className="flex items-center justify-between">
         <h2 id="trending-title" className="font-display text-lg font-medium">Biggest moves today</h2>
         <Link to="/markets" className="text-sm text-muted-foreground hover:text-foreground">View all</Link>
@@ -295,9 +296,8 @@ function Trending({ quotes }) {
         </div>
       )}
 
-      {/* Taller than the panel's padding allows, so the cards break out of its bottom edge. */}
       <div
-        className="relative z-10 -mb-[64px] mt-auto overflow-x-hidden pb-12 pt-4"
+        className="mt-auto overflow-x-hidden pb-5 pt-4"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onFocus={() => setPaused(true)}
@@ -397,17 +397,17 @@ export default function Dashboard() {
         <div className="space-y-4 xl:col-span-8">
           <div className="grid gap-4 sm:grid-cols-3">
             <StatTile icon={TrendingUp} title="Total return">
-              <span className={`figure text-3xl font-medium ${stats.gain >= 0 ? '' : 'text-loss'}`}>{formatSignedPKR(stats.gain)}</span>
+              <span className={`figure text-3xl font-medium ${stats.gain >= 0 ? '' : 'text-loss'}`}><CountUp value={stats.gain} format={formatSignedPKR} /></span>
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium text-white ${stats.gain >= 0 ? 'bg-gain' : 'bg-loss'}`}>
                 {formatPct(stats.gainPct)}
               </span>
             </StatTile>
             <StatTile icon={Percent} title="Halal share">
-              <span className="figure text-3xl font-medium">{stats.halalPct.toFixed(1)}%</span>
+              <span className="figure text-3xl font-medium"><CountUp value={stats.halalPct} format={(v) => `${v.toFixed(1)}%`} /></span>
               <span className="text-sm text-muted-foreground">of value</span>
             </StatTile>
             <StatTile icon={HandCoins} title="Purification due">
-              <span className="figure text-3xl font-medium">{formatPKR(purification?.totalPurification)}</span>
+              <span className="figure text-3xl font-medium"><CountUp value={purification?.totalPurification} format={formatPKR} /></span>
               <span className="text-sm text-muted-foreground">for {purification?.year ?? new Date().getFullYear()}</span>
             </StatTile>
           </div>

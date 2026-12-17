@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, ExternalLink, Search } from 'lucide-react';
 import { PageLoader, ErrorState } from '@/components/StateViews';
 import { SegmentedBar } from '@/components/charts';
 import StatusBadge from '@/components/StatusBadge';
+import CountUp from '@/components/CountUp';
 import StockScreener from '@/components/StockScreener';
 import { getPortfolios } from '@/api/portfolio';
 import { portfolioCompliance } from '@/api/shariah';
@@ -92,7 +93,7 @@ export default function ShariahCheck() {
         <section className="panel-dark flex flex-col p-5 sm:p-6 lg:col-span-5" aria-labelledby="compliance-title">
           <h2 id="compliance-title" className="font-display text-lg font-medium">Portfolio compliance</h2>
           <p className="mt-1 text-sm text-white/60">Share of portfolio value held in stocks that pass KMI screening</p>
-          <p className="figure mt-8 text-7xl font-medium leading-none">{score.toFixed(0)}<span className="text-4xl text-white/60">%</span></p>
+          <p className="figure mt-8 text-7xl font-medium leading-none"><CountUp value={score} format={(v) => v.toFixed(0)} duration={1300} /><span className="text-4xl text-white/60">%</span></p>
           <SegmentedBar className="mt-8" parts={parts} formatValue={formatPKR} label="Portfolio value by Shariah status" />
           <ul className="mt-5 grid grid-cols-3 gap-3">
             {parts.map((p) => {
@@ -195,7 +196,7 @@ export default function ShariahCheck() {
         <section className="panel p-5 sm:p-6 xl:col-span-5" aria-labelledby="purify-title">
           <h2 id="purify-title" className="font-display text-lg font-medium">Purification for {purification?.year}</h2>
           <p className="mt-1 text-sm text-muted-foreground">The impure share of dividends you received, to give to charity</p>
-          <p className="figure mt-6 text-5xl font-medium">{formatPKR(purification?.totalPurification)}</p>
+          <p className="figure mt-6 text-5xl font-medium"><CountUp value={purification?.totalPurification} format={formatPKR} /></p>
 
           {toPurify.length > 0 ? (
             <ul className="mt-6 divide-y divide-border rounded-2xl border border-border">

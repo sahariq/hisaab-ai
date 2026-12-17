@@ -205,6 +205,8 @@ export function Sparkline({ data, width = 96, height = 32, up, strokeWidth = 2, 
         strokeLinejoin="round"
         strokeLinecap="round"
         vectorEffect="non-scaling-stroke"
+        pathLength="1"
+        className="spark-draw"
       />
     </svg>
   );
@@ -222,11 +224,11 @@ export function SegmentedBar({ parts, formatValue = (v) => v, label = 'Breakdown
     .join(', ');
   return (
     <div className={`flex h-2 w-full gap-0.5 ${className}`} role="img" aria-label={`${label}: ${described}`}>
-      {visible.map((p) => (
+      {visible.map((p, i) => (
         <div
           key={p.label}
-          className="h-full rounded-full first:rounded-l-full last:rounded-r-full"
-          style={{ width: `${(p.value / total) * 100}%`, background: p.color }}
+          className="seg-grow h-full rounded-full first:rounded-l-full last:rounded-r-full"
+          style={{ width: `${(p.value / total) * 100}%`, background: p.color, '--i': i }}
           title={`${p.label}: ${formatValue(p.value)} (${((p.value / total) * 100).toFixed(1)}%)`}
         />
       ))}

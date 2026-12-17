@@ -65,7 +65,7 @@ export default function Login() {
             Every holding is screened against the six KMI-30 tests. Dividends from doubtful or haram stocks are turned into a purification amount.
           </p>
           <ul className="mt-10 space-y-2">
-            {SAMPLE.map((s) => (
+            {SAMPLE.map((s, i) => (
               <li key={s.symbol} className="flex items-center gap-3 rounded-2xl bg-white/[0.06] px-4 py-3">
                 <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-[11px] font-semibold">{s.symbol.slice(0, 2)}</span>
                 <div className="min-w-0 flex-1">
@@ -73,8 +73,13 @@ export default function Login() {
                   <p className="text-xs text-white/50">{s.name}</p>
                 </div>
                 <span className="text-xs text-white/50">{s.note}</span>
-                <span className="flex w-24 items-center justify-end gap-1.5 text-sm" style={{ color: s.color }}>
-                  <s.icon size={15} aria-hidden="true" /> {s.status}
+                <span className="relative flex w-24 justify-end text-sm" style={{ '--i': i }}>
+                  <span className="verdict-wait absolute inset-y-0 right-0 flex items-center gap-1.5 text-white/45" aria-hidden="true">
+                    <Loader2 size={13} className="animate-spin" /> Screening
+                  </span>
+                  <span className="verdict flex items-center gap-1.5" style={{ color: s.color }}>
+                    <s.icon size={15} aria-hidden="true" /> {s.status}
+                  </span>
                 </span>
               </li>
             ))}

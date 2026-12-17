@@ -10,6 +10,7 @@ import {
 import { PageLoader, ErrorState } from '@/components/StateViews';
 import { SegmentedBar, Sparkline } from '@/components/charts';
 import StatusBadge from '@/components/StatusBadge';
+import CountUp from '@/components/CountUp';
 import usePortfolio from '@/hooks/usePortfolio';
 import useQuotes from '@/hooks/useQuotes';
 import { addHolding, deleteHolding } from '@/api/portfolio';
@@ -290,9 +291,9 @@ export default function Portfolio() {
   const todayChange = holdings.reduce((acc, h) => acc + toNumber(h.shares) * toNumber(changeBySymbol[h.symbol]), 0);
 
   const stats = [
-    { label: 'Market value', value: formatPKR(totals.value) },
+    { label: 'Market value', value: <CountUp value={totals.value} format={formatPKR} /> },
     { label: 'Total P&L', value: <span className={totals.gain >= 0 ? 'text-gain' : 'text-loss'}>{formatSignedPKR(totals.gain)}</span>, note: formatPct(totals.gainPct) },
-    { label: 'Halal share', value: `${totals.halalPct.toFixed(1)}%`, note: `${totals.halalCount} of ${holdings.length} holdings` },
+    { label: 'Halal share', value: <CountUp value={totals.halalPct} format={(v) => `${v.toFixed(1)}%`} />, note: `${totals.halalCount} of ${holdings.length} holdings` },
     { label: "Today's change", value: <span className={todayChange >= 0 ? 'text-gain' : 'text-loss'}>{formatSignedPKR(todayChange)}</span>, note: 'at live prices' },
   ];
 

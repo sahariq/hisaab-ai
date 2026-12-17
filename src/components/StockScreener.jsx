@@ -99,13 +99,13 @@ export default function StockScreener({ initialSymbol = '' }) {
           <p className="mt-3 text-sm text-muted-foreground">{result.reason}</p>
 
           {result.checks?.length > 0 && (
-            <ul className="mt-4 divide-y divide-border rounded-2xl border border-border">
-              {result.checks.map((c) => {
+            <ul key={result.symbol} className="mt-4 divide-y divide-border rounded-2xl border border-border">
+              {result.checks.map((c, i) => {
                 const r = RESULT[c.result] ?? RESULT.missing;
                 return (
-                  <li key={c.criterion} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                  <li key={c.criterion} className="check-in flex items-center justify-between gap-3 px-4 py-3 text-sm" style={{ '--i': i }}>
                     <span className="flex min-w-0 items-center gap-2.5">
-                      <r.icon size={16} className={`shrink-0 ${r.className}`} aria-label={r.label} />
+                      <r.icon size={16} className={`stamp shrink-0 ${r.className}`} aria-label={r.label} />
                       <span className="truncate">{c.criterion}</span>
                     </span>
                     <span className="whitespace-nowrap text-right text-xs">
