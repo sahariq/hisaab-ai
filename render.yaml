@@ -50,7 +50,9 @@ services:
       - key: OPENAI_BASE_URL
         sync: false # e.g. https://api.groq.com/openai/v1
       - key: OPENAI_MODEL
-        sync: false # a model id offered by that provider
+        sync: false # a model id offered by that provider, e.g. openai/gpt-oss-120b on Groq
+      - key: OPENAI_REASONING_EFFORT
+        sync: false # "low" for reasoning models such as gpt-oss; leave empty otherwise
 
   - type: web
     name: hisaabai-web

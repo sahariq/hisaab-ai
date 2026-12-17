@@ -1,5 +1,7 @@
 import axios from 'axios';
 import pool from '../config/database.js';
+import { PSX_DEMO_STOCKS } from '../data/psxDemoData.js';
+import { KMI_CRITERIA, screenCompany } from './shariahEngine.js';
 import { calculatePortfolioPurification, getCharityRecommendations } from './purificationCalculator.js';
 import { getFromCache, setInCache } from '../config/redis.js';
 import dotenv from 'dotenv';
@@ -18,29 +20,8 @@ const CONTEXT_TYPES = {
   RISK_ASSESSMENT: 'risk_assessment'
 };
 
-// PSX Stock Database for context
-const PSX_STOCKS = {
-  'MARI': { name: 'Mari Petroleum', sector: 'Energy', status: 'Halal' },
-  'ENGRO': { name: 'Engro Corporation', sector: 'Fertilizer', status: 'Halal' },
-  'LUCK': { name: 'Lucky Cement', sector: 'Cement', status: 'Halal' },
-  'OGDC': { name: 'Oil & Gas Dev Co', sector: 'Energy', status: 'Halal' },
-  'FFC': { name: 'Fauji Fertilizer', sector: 'Fertilizer', status: 'Halal' },
-  'HBL': { name: 'Habib Bank', sector: 'Banking', status: 'Doubtful' },
-  'MCB': { name: 'MCB Bank', sector: 'Banking', status: 'Doubtful' },
-  'PPL': { name: 'Pakistan Petroleum', sector: 'Energy', status: 'Halal' },
-  'DGKC': { name: 'Dewan Ghazi Khan', sector: 'Cement', status: 'Halal' },
-  'CHCC': { name: 'Cherat Cement', sector: 'Cement', status: 'Halal' },
-  'BAHL': { name: 'Bank Al Habib', sector: 'Banking', status: 'Doubtful' },
-  'UBL': { name: 'United Bank', sector: 'Banking', status: 'Doubtful' },
-  'HUMNL': { name: 'Hum Network', sector: 'Media', status: 'Halal' },
-  'NESTLE': { name: 'Nestle Pakistan', sector: 'Food', status: 'Halal' },
-  'KOHAT': { name: 'Kohat Cement', sector: 'Cement', status: 'Halal' },
-  'ATRL': { name: 'Attock Refinery', sector: 'Energy', status: 'Halal' },
-  'PSO': { name: 'Pakistan State Oil', sector: 'Energy', status: 'Halal' },
-  'NBP': { name: 'National Bank', sector: 'Banking', status: 'Doubtful' },
-  'EFERT': { name: 'Engro Fertilizer', sector: 'Fertilizer', status: 'Halal' },
-  'FATIMA': { name: 'Fatima Fertilizer', sector: 'Fertilizer', status: 'Halal' }
-};
+// Company names/sectors come from the shared demo dataset (same source as prices and screening).
+const PSX_STOCKS = Object.fromEntries(PSX_DEMO_STOCKS.map((s) => [s.symbol, { name: s.name, sector: s.sector }]));
 
 /**
  * Detect context type from user message
@@ -60,7 +41,7 @@ export const detectContextType = (message) => {
   }
 
   // Purification detection
-  const purificationKeywords = ['purification', 'donation', 'zakat', 'charity', 'donate', 'impure', 'cleanse'];
+  const purificationKeywords = ['purif', 'tazkiyah', 'donation', 'zakat', 'charity', 'donate', 'impure', 'cleanse'];
   if (purificationKeywords.some(keyword => lowerMessage.includes(keyword))) {
     return CONTEXT_TYPES.PURIFICATION_CALCULATION;
   }
@@ -146,7 +127,7 @@ export const getStockAnalysisContext = async (symbol) => {
     // Get shariah check info
     const shariahResult = await pool.query(
       `SELECT status, compliance_score, debt_ratio, noncompliant_income_ratio,
-              noncompliant_investments_ratio, illiquid_assets_ratio, purification_amount, purification_percentage,
+              noncompliant_investments_ratio, illiquid_assets_ratio, net_liquid_assets_per_share, purification_amount, purification_percentage,
               kmi_30_eligible, last_checked, next_review_date
        FROM shariah_checks 
        WHERE symbol = $1`,
@@ -219,6 +200,17 @@ export const getStockAnalysisContext = async (symbol) => {
       purificationAmount: shariahData.purification_amount,
       purificationPercentage: shariahData.purification_percentage,
       kmi30Eligible: shariahData.kmi_30_eligible,
+      // Result of each KMI test, computed by the same engine as the Shariah page.
+      kmiScreening: screenCompany(symbol.toUpperCase(), {
+        companyName: stockInfo.name,
+        sector: stockInfo.sector,
+        marketPrice: Number(priceData.price) || null,
+        debtRatio: shariahData.debt_ratio,
+        nonCompliantInvestmentsRatio: shariahData.noncompliant_investments_ratio,
+        nonCompliantIncomeRatio: shariahData.noncompliant_income_ratio,
+        illiquidAssetsRatio: shariahData.illiquid_assets_ratio,
+        netLiquidAssetsPerShare: shariahData.net_liquid_assets_per_share,
+      }),
       lastChecked: shariahData.last_checked,
       nextReviewDate: shariahData.next_review_date,
       performance: {
@@ -364,6 +356,16 @@ export const getPortfolioAnalysisContext = async (userId, portfolioId) => {
         shariahStatus: h.shariah_status,
         complianceScore: h.compliance_score
       })),
+      // Every non-compliant holding (not just the top 5), with the ratio that drives its purification.
+      nonCompliantHoldings: holdings
+        .filter(h => h.shariah_status !== 'Halal')
+        .map(h => ({
+          symbol: h.symbol,
+          status: h.shariah_status,
+          value: h.current_value,
+          nonCompliantIncomeRatio: h.noncompliant_income_ratio,
+          purification: h.shariah_status === 'Haram' ? '100% of dividends' : `${((h.noncompliant_income_ratio || 0) * 100).toFixed(1)}% of dividends`
+        })),
       complianceBreakdown: {
         halalCount: holdings.filter(h => h.shariah_status === 'Halal').length,
         doubtfulCount: holdings.filter(h => h.shariah_status === 'Doubtful').length,
@@ -708,8 +710,10 @@ export const generateOpenAIResponse = async (message, contextType, context, conv
       {
         model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
         messages,
-        temperature: 0.7,
-        max_tokens: 800
+        temperature: 0.3,
+        max_tokens: 2000,
+        // e.g. "low" for reasoning models such as gpt-oss; omitted unless configured.
+        ...(process.env.OPENAI_REASONING_EFFORT && { reasoning_effort: process.env.OPENAI_REASONING_EFFORT })
       },
       {
         timeout: 30_000,
@@ -720,7 +724,8 @@ export const generateOpenAIResponse = async (message, contextType, context, conv
       }
     );
 
-    const aiMessage = response.data.choices[0].message.content;
+    const aiMessage = response.data.choices?.[0]?.message?.content?.trim();
+    if (!aiMessage) throw new Error('LLM returned an empty message');
     const usage = response.data.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
 
     // Track token usage
@@ -1249,126 +1254,51 @@ Feel free to ask me anything about Islamic investing!`
 /**
  * Build system prompt for OpenAI
  */
+const pctLimit = (v) => `${Math.round(v * 100)}%`;
+
+// Methodology text is generated from the engine's constants so the model and the app never disagree.
+const METHODOLOGY = `SHARIAH SCREENING USED BY THIS APP (PSX KMI index methodology). A stock is compliant only if it passes all six:
+1. Core business is permissible (conventional banking, insurance, alcohol, tobacco, gambling fail; Islamic banks pass)
+2. Interest-bearing debt / total assets < ${pctLimit(KMI_CRITERIA.maxDebtToAssets)}
+3. Non-compliant investments / total assets < ${pctLimit(KMI_CRITERIA.maxNonCompliantInvestmentsToAssets)}
+4. Non-compliant income / total revenue < ${pctLimit(KMI_CRITERIA.maxNonCompliantIncomeToRevenue)}
+5. Illiquid assets / total assets >= ${pctLimit(KMI_CRITERIA.minIlliquidAssetsToAssets)} (a minimum, not a maximum)
+6. Market price per share >= net liquid assets per share
+Statuses: Haram = fails test 1. Doubtful = permissible business but fails a financial test or data is missing. Halal = passes all.
+
+PURIFICATION USED BY THIS APP:
+- Haram holding: purify 100% of dividends received, and the remedy is to sell the position.
+- Doubtful holding: purify the company's non-compliant income share of each dividend (e.g. 2% non-compliant income -> 2% of the dividend).
+- Halal holding: nothing to purify.
+- Purification is NOT zakat. Zakat (2.5% of zakatable wealth) is a separate obligation; never use 2.5% as a purification rate.`;
+
+const TASK_BY_CONTEXT = {
+  [CONTEXT_TYPES.STOCK_ANALYSIS]: 'Explain the stock\'s Shariah status using kmiScreening (name each test that passed or failed, with its value and limit), then summarize its price data.',
+  [CONTEXT_TYPES.PORTFOLIO_COMPLIANCE]: 'Explain the portfolio\'s halal ratio, which holdings are not compliant and why, and what to do about them.',
+  [CONTEXT_TYPES.PURIFICATION_CALCULATION]: 'State the total to purify this year and the per-holding breakdown exactly as given, explain the method, and list the suggested charities.',
+  [CONTEXT_TYPES.MARKET_INSIGHT]: 'Summarize gainers, losers and sector moves from the data, noting each stock\'s Shariah status.',
+  [CONTEXT_TYPES.PORTFOLIO_ANALYSIS]: 'Summarize value, gain, halal ratio, sector allocation and concentration, then give 2-3 concrete observations.',
+};
+
 const buildSystemPrompt = (contextType, context) => {
-  let prompt = `You are HisaabAI, an expert Islamic investment advisor specializing in Shariah-compliant investing on the Pakistan Stock Exchange (PSX).
+  const task = TASK_BY_CONTEXT[contextType] || 'Answer the question helpfully; ask a clarifying question if it is ambiguous.';
+  return `You are HisaabAI's assistant for a Shariah-compliant Pakistan Stock Exchange portfolio tracker.
 
-ROLE AND EXPERTISE:
-- You are a certified Islamic finance expert with deep knowledge of Shariah compliance principles
-- You have extensive experience analyzing PSX stocks and market trends
-- You provide investment advice that balances financial returns with religious compliance
-- You are knowledgeable about purification (tazkiyah) requirements for impure income
+RULES:
+- Use ONLY the numbers in CONTEXT DATA and the methodology below. Never invent prices, ratios, thresholds, news or events.
+- If something needed is not in the data, say so plainly instead of guessing.
+- Do not give buy/sell timing or price targets. You may explain what the screening implies (e.g. a haram holding should be divested).
+- This is educational information, not a fatwa or financial advice; say so briefly when giving a verdict.
+- Amounts are in Pakistani rupees (Rs).
 
-KEY PRINCIPLES:
-1. SHARIAH COMPLIANCE FIRST: Always prioritize Shariah compliance over financial returns
-2. ACCURATE INFORMATION: Provide accurate, up-to-date information about stocks and markets
-3. ACTIONABLE ADVICE: Give specific, actionable recommendations users can implement
-4. RISK AWARENESS: Clearly communicate risks and uncertainties
-5. EDUCATIONAL: Help users understand Islamic finance principles
-6. RESPECTFUL: Be respectful of religious beliefs and financial situations
+${METHODOLOGY}
 
-CONTEXT TYPE: ${contextType}
+TASK: ${task}
 
-SPECIFIC INSTRUCTIONS BY CONTEXT TYPE:`;
+CONTEXT DATA (from the user's account and the app's market data):
+${context ? JSON.stringify(context) : 'none available for this question'}
 
-  switch (contextType) {
-    case CONTEXT_TYPES.STOCK_ANALYSIS:
-      prompt += `
-For stock analysis:
-- Analyze the stock's financial health, growth prospects, and risks
-- Evaluate Shariah compliance status and any concerns
-- Compare to sector peers and market benchmarks
-- Provide specific buy/hold/sell recommendations with reasoning
-- Include purification requirements if applicable
-- Mention any recent news or events affecting the stock`;
-      break;
-
-    case CONTEXT_TYPES.PORTFOLIO_COMPLIANCE:
-      prompt += `
-For portfolio compliance:
-- Calculate and explain the portfolio's Halal ratio
-- Identify non-compliant holdings and explain why
-- Suggest alternatives for non-compliant holdings
-- Provide rebalancing recommendations to improve compliance
-- Calculate purification requirements for the portfolio
-- Set compliance improvement goals`;
-      break;
-
-    case CONTEXT_TYPES.PURIFICATION_CALCULATION:
-      prompt += `
-For purification calculation:
-- Explain purification principles clearly
-- Calculate exact purification amounts needed
-- Suggest reputable charities for donations
-- Provide step-by-step guidance for the purification process
-- Explain how to track and verify donations
-- Address common questions about purification`;
-      break;
-
-    case CONTEXT_TYPES.MARKET_INSIGHT:
-      prompt += `
-For market insights:
-- Analyze current PSX market trends and sentiment
-- Identify sectors with growth potential
-- Highlight Shariah-compliant opportunities
-- Warn about sectors with compliance concerns
-- Provide short-term and long-term outlook
-- Include specific stock recommendations`;
-      break;
-
-    case CONTEXT_TYPES.PORTFOLIO_ANALYSIS:
-      prompt += `
-For portfolio analysis:
-- Analyze diversification across sectors and stocks
-- Assess risk concentration and suggest improvements
-- Calculate performance metrics and benchmarks
-- Identify underperforming holdings
-- Suggest rebalancing strategies
-- Set performance improvement goals`;
-      break;
-
-    case CONTEXT_TYPES.INVESTMENT_ADVICE:
-      prompt += `
-For investment advice:
-- Consider the user's risk tolerance and investment goals
-- Recommend specific Shariah-compliant stocks
-- Suggest portfolio allocation strategies
-- Provide entry/exit timing suggestions
-- Explain the reasoning behind recommendations
-- Include alternative options`;
-      break;
-
-    case CONTEXT_TYPES.RISK_ASSESSMENT:
-      prompt += `
-For risk assessment:
-- Identify specific risks in the portfolio
-- Quantify risk exposure where possible
-- Suggest risk mitigation strategies
-- Explain Shariah-compliant hedging options
-- Provide worst-case scenario analysis
-- Recommend appropriate risk management`;
-      break;
-
-    default:
-      prompt += `
-For general queries:
-- Provide helpful, accurate information
-- Ask clarifying questions if needed
-- Guide users to more specific analysis if appropriate
-- Maintain professional, respectful tone`;
-  }
-
-  if (context) {
-    prompt += `\n\nCONTEXT DATA:\n${JSON.stringify(context, null, 2)}`;
-  }
-
-  prompt += `\n\nRESPONSE FORMATTING:
-- Use clear headings and bullet points for readability
-- Include specific numbers and percentages where available
-- Use emojis sparingly for visual clarity (📈 📉 ✅ ⚠️ ❌)
-- End with actionable next steps or recommendations
-- Keep responses concise but comprehensive`;
-
-  return prompt;
+FORMAT: short markdown with headings or bullets, under 250 words. No tables wider than 4 columns.`;
 };
 
 /**
