@@ -35,8 +35,7 @@ export const getPortfolios = async (req, res) => {
     console.error('Get portfolios error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching portfolios',
-      error: error.message
+      message: 'Error fetching portfolios'
     });
   } finally {
     client.release();
@@ -117,8 +116,7 @@ export const getPortfolioById = async (req, res) => {
     console.error('Get portfolio error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching portfolio',
-      error: error.message
+      message: 'Error fetching portfolio'
     });
   } finally {
     client.release();
@@ -163,8 +161,7 @@ export const createPortfolio = async (req, res) => {
     console.error('Create portfolio error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error creating portfolio',
-      error: error.message
+      message: 'Error creating portfolio'
     });
   } finally {
     client.release();
@@ -224,8 +221,7 @@ export const updatePortfolio = async (req, res) => {
     console.error('Update portfolio error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error updating portfolio',
-      error: error.message
+      message: 'Error updating portfolio'
     });
   } finally {
     client.release();
@@ -271,8 +267,7 @@ export const deletePortfolio = async (req, res) => {
     console.error('Delete portfolio error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error deleting portfolio',
-      error: error.message
+      message: 'Error deleting portfolio'
     });
   } finally {
     client.release();

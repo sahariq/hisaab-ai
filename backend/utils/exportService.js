@@ -1,58 +1,34 @@
 import { v4 as uuidv4 } from 'uuid';
 import PDFDocument from 'pdfkit';
 import pool from '../config/database.js';
-import redisClient from '../config/redis.js';
+import { getFromCache, setInCache, deleteFromCache } from '../config/redis.js';
+
+const EXPORT_TOKEN_TTL_SECONDS = 15 * 60;
+const tokenKey = (token) => `export:token:${token}`;
 
 /**
- * Generate export token with 15-minute expiration
+ * Issue a single-use download token for a portfolio export, valid for 15 minutes.
+ * @returns {Promise<string|null>} token, or null if the token store (Redis) is unavailable
  */
-export const generateExportToken = (userId, portfolioId, exportType) => {
+export const generateExportToken = async (userId, portfolioId, exportType) => {
   const token = uuidv4();
-  const expiresAt = Date.now() + (15 * 60 * 1000); // 15 minutes
-  
-  // Store token in Redis with 15-minute TTL
-  const tokenData = {
-    userId,
-    portfolioId,
-    exportType,
-    expiresAt
-  };
-  
-  // In a real implementation, we'd store this in Redis
-  // For now, we'll simulate token storage
-  console.log(`Generated export token: ${token}`, tokenData);
-  
-  return token;
+  const stored = await setInCache(
+    tokenKey(token),
+    { userId, portfolioId: Number(portfolioId), exportType },
+    EXPORT_TOKEN_TTL_SECONDS
+  );
+  return stored ? token : null;
 };
 
 /**
- * Validate export token
+ * Redeem a download token. Tokens are single-use and bound to the user who requested them.
+ * @returns {Promise<{userId:number, portfolioId:number, exportType:string}|null>}
  */
-export const validateExportToken = async (token) => {
-  try {
-    // In a real implementation, we'd check Redis
-    // For now, simulate validation
-    console.log(`Validating token: ${token}`);
-    
-    // Mock token data for demo
-    // In production, this would come from Redis
-    const mockTokenData = {
-      userId: 1,
-      portfolioId: 1,
-      exportType: 'csv',
-      expiresAt: Date.now() + (10 * 60 * 1000) // 10 minutes from now
-    };
-    
-    // Check if token is expired
-    if (mockTokenData.expiresAt < Date.now()) {
-      return null;
-    }
-    
-    return mockTokenData;
-  } catch (error) {
-    console.error('Token validation error:', error);
-    return null;
-  }
+export const validateExportToken = async (token, requestingUserId) => {
+  const data = await getFromCache(tokenKey(token));
+  if (!data || data.userId !== requestingUserId) return null;
+  await deleteFromCache(tokenKey(token));
+  return data;
 };
 
 /**
@@ -65,7 +41,7 @@ export const generatePortfolioCSV = async (userId, portfolioId) => {
       SELECT 
         p.id, p.name, p.total_value, p.total_invested, p.total_gain, 
         p.gain_percentage, p.halal_ratio,
-        u.email, u.full_name
+        u.email, u.first_name || ' ' || u.last_name AS full_name
       FROM portfolios p
       JOIN users u ON p.user_id = u.id
       WHERE p.id = $1 AND p.user_id = $2 AND p.is_deleted = false
@@ -81,12 +57,10 @@ export const generatePortfolioCSV = async (userId, portfolioId) => {
     const holdingsResult = await pool.query(`
       SELECT 
         h.id, h.symbol, h.shares, h.avg_cost, h.current_price,
-        h.total_cost, h.current_value, h.pnl, h.pnl_percentage,
-        h.sector, h.shariah_status, h.compliance_score,
-        md.last_price, md.change_percentage, md.volume,
-        sc.business_status, sc.financial_status, sc.overall_status
+        h.invested_amount AS total_cost, h.current_value, h.gain_loss AS pnl, h.gain_loss_percentage AS pnl_percentage,
+        h.sector, UPPER(h.shariah_status) AS shariah_status, h.compliance_score,
+        sc.debt_ratio, sc.interest_income_ratio, sc.kmi_30_eligible
       FROM holdings h
-      LEFT JOIN market_data md ON h.symbol = md.symbol
       LEFT JOIN shariah_checks sc ON h.symbol = sc.symbol
       WHERE h.portfolio_id = $1 AND h.is_deleted = false
       ORDER BY h.current_value DESC
@@ -110,7 +84,7 @@ export const generatePortfolioCSV = async (userId, portfolioId) => {
     
     // Holdings Section Header
     csvRows.push('HOLDINGS DETAILS');
-    csvRows.push('"Symbol","Shares","Avg Cost","Current Price","Total Cost","Current Value","P&L","P&L %","Sector","Shariah Status","Compliance Score","Business Status","Financial Status","Overall Status"');
+    csvRows.push('"Symbol","Shares","Avg Cost","Current Price","Total Cost","Current Value","P&L","P&L %","Sector","Shariah Status","Compliance Score","Debt Ratio","Interest Income Ratio","KMI-30 Eligible"');
     
     // Holdings Data
     holdings.forEach(holding => {
@@ -126,9 +100,9 @@ export const generatePortfolioCSV = async (userId, portfolioId) => {
         `"${holding.sector || 'N/A'}"`,
         `"${holding.shariah_status || 'N/A'}"`,
         parseFloat(holding.compliance_score || 0).toFixed(2),
-        `"${holding.business_status || 'N/A'}"`,
-        `"${holding.financial_status || 'N/A'}"`,
-        `"${holding.overall_status || 'N/A'}"`
+        holding.debt_ratio ?? 'N/A',
+        holding.interest_income_ratio ?? 'N/A',
+        holding.kmi_30_eligible ? 'Yes' : 'No'
       ].join(','));
     });
     
@@ -141,7 +115,7 @@ export const generatePortfolioCSV = async (userId, portfolioId) => {
         sector,
         COUNT(*) as holding_count,
         SUM(current_value) as total_value,
-        AVG(pnl_percentage) as avg_pnl
+        AVG(gain_loss_percentage) as avg_pnl
       FROM holdings 
       WHERE portfolio_id = $1 AND is_deleted = false AND sector IS NOT NULL
       GROUP BY sector
@@ -180,55 +154,55 @@ export const generatePortfolioCSV = async (userId, portfolioId) => {
  * Generate portfolio PDF report
  */
 export const generatePortfolioPDF = async (userId, portfolioId) => {
-  return new Promise(async (resolve, reject) => {
+  // Get portfolio data
+  const portfolioResult = await pool.query(`
+    SELECT 
+      p.id, p.name, p.total_value, p.total_invested, p.total_gain, 
+      p.gain_percentage, p.halal_ratio, p.created_at,
+      u.email, u.first_name || ' ' || u.last_name AS full_name
+    FROM portfolios p
+    JOIN users u ON p.user_id = u.id
+    WHERE p.id = $1 AND p.user_id = $2 AND p.is_deleted = false
+  `, [portfolioId, userId]);
+
+  if (portfolioResult.rows.length === 0) {
+    throw new Error('Portfolio not found');
+  }
+
+  const portfolio = portfolioResult.rows[0];
+
+  // Get holdings data
+  const holdingsResult = await pool.query(`
+    SELECT 
+      h.id, h.symbol, h.shares, h.avg_cost, h.current_price,
+      h.invested_amount AS total_cost, h.current_value, h.gain_loss AS pnl, h.gain_loss_percentage AS pnl_percentage,
+      h.sector, UPPER(h.shariah_status) AS shariah_status, h.compliance_score
+    FROM holdings h
+    WHERE h.portfolio_id = $1 AND h.is_deleted = false
+    ORDER BY h.current_value DESC
+    LIMIT 20
+  `, [portfolioId]);
+
+  const holdings = holdingsResult.rows;
+
+  // Get sector allocation
+  const sectorResult = await pool.query(`
+    SELECT 
+      sector,
+      COUNT(*) as holding_count,
+      SUM(current_value) as total_value,
+      AVG(gain_loss_percentage) as avg_pnl
+    FROM holdings 
+    WHERE portfolio_id = $1 AND is_deleted = false AND sector IS NOT NULL
+    GROUP BY sector
+    ORDER BY total_value DESC
+    LIMIT 10
+  `, [portfolioId]);
+
+  const sectors = sectorResult.rows;
+
+  return new Promise((resolve, reject) => {
     try {
-      // Get portfolio data
-      const portfolioResult = await pool.query(`
-        SELECT 
-          p.id, p.name, p.total_value, p.total_invested, p.total_gain, 
-          p.gain_percentage, p.halal_ratio, p.created_at,
-          u.email, u.full_name
-        FROM portfolios p
-        JOIN users u ON p.user_id = u.id
-        WHERE p.id = $1 AND p.user_id = $2 AND p.is_deleted = false
-      `, [portfolioId, userId]);
-
-      if (portfolioResult.rows.length === 0) {
-        throw new Error('Portfolio not found');
-      }
-
-      const portfolio = portfolioResult.rows[0];
-
-      // Get holdings data
-      const holdingsResult = await pool.query(`
-        SELECT 
-          h.id, h.symbol, h.shares, h.avg_cost, h.current_price,
-          h.total_cost, h.current_value, h.pnl, h.pnl_percentage,
-          h.sector, h.shariah_status, h.compliance_score
-        FROM holdings h
-        WHERE h.portfolio_id = $1 AND h.is_deleted = false
-        ORDER BY h.current_value DESC
-        LIMIT 20
-      `, [portfolioId]);
-
-      const holdings = holdingsResult.rows;
-
-      // Get sector allocation
-      const sectorResult = await pool.query(`
-        SELECT 
-          sector,
-          COUNT(*) as holding_count,
-          SUM(current_value) as total_value,
-          AVG(pnl_percentage) as avg_pnl
-        FROM holdings 
-        WHERE portfolio_id = $1 AND is_deleted = false AND sector IS NOT NULL
-        GROUP BY sector
-        ORDER BY total_value DESC
-        LIMIT 10
-      `, [portfolioId]);
-
-      const sectors = sectorResult.rows;
-
       // Create PDF document
       const doc = new PDFDocument({
         margin: 50,

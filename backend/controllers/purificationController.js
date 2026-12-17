@@ -15,12 +15,12 @@ import { pool } from '../config/database.js';
 import logger from '../utils/logger.js';
 
 /**
- * GET /api/shariah/purify
+ * GET /api/purification
  * Calculate purification amount for a portfolio
  */
 export const calculatePurification = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { portfolioId, year } = req.query;
     
     // Verify portfolio ownership
@@ -47,19 +47,18 @@ export const calculatePurification = async (req, res) => {
     logger.error('Calculate purification error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error calculating purification',
-      error: error.message
+      message: 'Error calculating purification'
     });
   }
 };
 
 /**
- * POST /api/shariah/purify/record
+ * POST /api/purification/record
  * Save purification record
  */
 export const recordPurification = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { portfolioId, year, charityName, receiptNumber, notes } = req.body;
     
     if (!portfolioId || !charityName || !receiptNumber) {
@@ -107,19 +106,18 @@ export const recordPurification = async (req, res) => {
     logger.error('Record purification error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error recording purification',
-      error: error.message
+      message: 'Error recording purification'
     });
   }
 };
 
 /**
- * GET /api/shariah/purify/certificate/:id
+ * GET /api/purification/certificate/:id
  * Generate purification certificate
  */
 export const getPurificationCertificate = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id } = req.params;
     
     // Verify ownership
@@ -150,19 +148,18 @@ export const getPurificationCertificate = async (req, res) => {
     logger.error('Get purification certificate error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error generating certificate',
-      error: error.message
+      message: 'Error generating certificate'
     });
   }
 };
 
 /**
- * GET /api/shariah/purify/history
+ * GET /api/purification/history
  * Get user's purification history
  */
 export const getPurificationHistoryList = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const limit = parseInt(req.query.limit) || 10;
     
     const history = await getPurificationHistory(userId, limit);
@@ -175,19 +172,18 @@ export const getPurificationHistoryList = async (req, res) => {
     logger.error('Get purification history error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching purification history',
-      error: error.message
+      message: 'Error fetching purification history'
     });
   }
 };
 
 /**
- * GET /api/shariah/purify/due
+ * GET /api/purification/due
  * Check if purification is due
  */
 export const checkPurificationDueStatus = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     
     const status = await checkPurificationDue(userId);
     
@@ -199,14 +195,13 @@ export const checkPurificationDueStatus = async (req, res) => {
     logger.error('Check purification due error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error checking purification status',
-      error: error.message
+      message: 'Error checking purification status'
     });
   }
 };
 
 /**
- * GET /api/shariah/purify/charities
+ * GET /api/purification/charities
  * Get recommended charities
  */
 export const getCharityList = async (req, res) => {
@@ -221,8 +216,7 @@ export const getCharityList = async (req, res) => {
     logger.error('Get charities error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching charities',
-      error: error.message
+      message: 'Error fetching charities'
     });
   }
 };

@@ -43,8 +43,6 @@ export const calculatePortfolioPerformance = async (userId, portfolioId, period 
       return null;
     }
 
-    const portfolio = portfolioResult.rows[0];
-
     // Calculate date range based on period
     const endDate = new Date();
     const startDate = new Date();

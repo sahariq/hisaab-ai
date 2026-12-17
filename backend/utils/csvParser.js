@@ -20,7 +20,7 @@ export const parseCSV = (fileContent) => {
 
     return records;
   } catch (error) {
-    throw new Error(`CSV parsing error: ${error.message}`);
+    throw new Error(`CSV parsing error: ${error.message}`, { cause: error });
   }
 };
 

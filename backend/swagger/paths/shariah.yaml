@@ -77,7 +77,7 @@
                     breakdown:
                       type: array
 
-/api/shariah/purify:
+/api/purification:
   post:
     tags:
       - Shariah

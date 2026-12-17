@@ -1,7 +1,6 @@
 import {
   sendShariahAlertEmail,
   sendPurificationAlertEmail,
-  initializeUserNotificationSettings,
   updateUserNotificationSettings,
   getUserNotificationSettings,
   unsubscribeUser,
@@ -18,7 +17,7 @@ import pool from '../config/database.js';
 export const sendShariahAlert = async (req, res) => {
   try {
     const { symbol, oldStatus, newStatus, portfolioId, actionRequired } = req.body;
-    const userId = req.user.id;
+    const userId = req.user.userId;
 
     // Validate required fields
     if (!symbol || !oldStatus || !newStatus || !portfolioId) {
@@ -81,8 +80,7 @@ export const sendShariahAlert = async (req, res) => {
     console.error('Send shariah alert error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error sending shariah alert',
-      error: error.message
+      message: 'Error sending shariah alert'
     });
   }
 };
@@ -94,7 +92,7 @@ export const sendShariahAlert = async (req, res) => {
 export const sendPurificationAlert = async (req, res) => {
   try {
     const { symbol, purificationAmount, portfolioId, holdingName } = req.body;
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const threshold = req.body.threshold || 1000; // Default threshold: Rs 1000
 
     // Validate required fields
@@ -174,8 +172,7 @@ export const sendPurificationAlert = async (req, res) => {
     console.error('Send purification alert error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error sending purification alert',
-      error: error.message
+      message: 'Error sending purification alert'
     });
   }
 };
@@ -186,7 +183,7 @@ export const sendPurificationAlert = async (req, res) => {
  */
 export const getNotificationSettings = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     
     const settings = await getUserNotificationSettings(userId);
     
@@ -198,8 +195,7 @@ export const getNotificationSettings = async (req, res) => {
     console.error('Get notification settings error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error getting notification settings',
-      error: error.message
+      message: 'Error getting notification settings'
     });
   }
 };
@@ -210,7 +206,7 @@ export const getNotificationSettings = async (req, res) => {
  */
 export const updateNotificationSettings = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const settings = req.body;
     
     const updatedSettings = await updateUserNotificationSettings(userId, settings);
@@ -224,8 +220,7 @@ export const updateNotificationSettings = async (req, res) => {
     console.error('Update notification settings error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error updating notification settings',
-      error: error.message
+      message: 'Error updating notification settings'
     });
   }
 };
@@ -236,7 +231,7 @@ export const updateNotificationSettings = async (req, res) => {
  */
 export const getNotifications = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { limit = 20, offset = 0 } = req.query;
     
     const notifications = await getUserNotifications(userId, parseInt(limit), parseInt(offset));
@@ -249,8 +244,7 @@ export const getNotifications = async (req, res) => {
     console.error('Get notifications error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error getting notifications',
-      error: error.message
+      message: 'Error getting notifications'
     });
   }
 };
@@ -261,7 +255,7 @@ export const getNotifications = async (req, res) => {
  */
 export const markAsRead = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id } = req.params;
     
     const notification = await markNotificationAsRead(id, userId);
@@ -282,8 +276,7 @@ export const markAsRead = async (req, res) => {
     console.error('Mark notification as read error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error marking notification as read',
-      error: error.message
+      message: 'Error marking notification as read'
     });
   }
 };
@@ -294,7 +287,7 @@ export const markAsRead = async (req, res) => {
  */
 export const markAllAsRead = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     
     const updatedCount = await markAllNotificationsAsRead(userId);
     
@@ -307,8 +300,7 @@ export const markAllAsRead = async (req, res) => {
     console.error('Mark all notifications as read error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error marking all notifications as read',
-      error: error.message
+      message: 'Error marking all notifications as read'
     });
   }
 };
@@ -332,8 +324,7 @@ export const unsubscribe = async (req, res) => {
     console.error('Unsubscribe error:', error);
     res.status(400).json({
       success: false,
-      message: 'Invalid unsubscribe token',
-      error: error.message
+      message: 'Invalid unsubscribe token'
     });
   }
 };
@@ -344,7 +335,7 @@ export const unsubscribe = async (req, res) => {
  */
 export const testEmailConfiguration = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     
     // Check if user is admin (in a real app, you'd have admin role check)
     // For now, allow any authenticated user to test
@@ -404,8 +395,7 @@ export const testEmailConfiguration = async (req, res) => {
     console.error('Test email configuration error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error sending test email',
-      error: error.message
+      message: 'Error sending test email'
     });
   }
 };

@@ -20,6 +20,8 @@ const getClientKey = (req) => {
 const makeKey = (type, identifier) => `rl:${type}:${identifier}`;
 
 const applyLimit = (type) => async (req, res, next) => {
+  if (process.env.NODE_ENV === 'test') return next();
+
   const { requests: limit, windowSeconds } = LIMITS[type] || LIMITS.default;
   const identifier = req.user?.userId
     ? `user:${req.user.userId}`

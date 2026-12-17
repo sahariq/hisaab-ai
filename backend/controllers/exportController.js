@@ -12,7 +12,7 @@ import pool from '../config/database.js';
  */
 export const generateCSVExportToken = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
 
     // Verify portfolio ownership
@@ -29,7 +29,13 @@ export const generateCSVExportToken = async (req, res) => {
     }
 
     // Generate export token
-    const token = generateExportToken(userId, portfolioId, 'csv');
+    const token = await generateExportToken(userId, portfolioId, 'csv');
+    if (!token) {
+      return res.status(503).json({
+        success: false,
+        message: 'Export service temporarily unavailable'
+      });
+    }
 
     res.status(200).json({
       success: true,
@@ -44,8 +50,7 @@ export const generateCSVExportToken = async (req, res) => {
     console.error('Generate CSV export token error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error generating export token',
-      error: error.message
+      message: 'Error generating export token'
     });
   }
 };
@@ -56,7 +61,7 @@ export const generateCSVExportToken = async (req, res) => {
  */
 export const generatePDFExportToken = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
 
     // Verify portfolio ownership
@@ -73,7 +78,13 @@ export const generatePDFExportToken = async (req, res) => {
     }
 
     // Generate export token
-    const token = generateExportToken(userId, portfolioId, 'pdf');
+    const token = await generateExportToken(userId, portfolioId, 'pdf');
+    if (!token) {
+      return res.status(503).json({
+        success: false,
+        message: 'Export service temporarily unavailable'
+      });
+    }
 
     res.status(200).json({
       success: true,
@@ -88,8 +99,7 @@ export const generatePDFExportToken = async (req, res) => {
     console.error('Generate PDF export token error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error generating export token',
-      error: error.message
+      message: 'Error generating export token'
     });
   }
 };
@@ -103,7 +113,7 @@ export const downloadExport = async (req, res) => {
     const { token } = req.params;
 
     // Validate token
-    const tokenData = await validateExportToken(token);
+    const tokenData = await validateExportToken(token, req.user.userId);
     if (!tokenData) {
       return res.status(404).json({
         success: false,
@@ -125,8 +135,6 @@ export const downloadExport = async (req, res) => {
         message: 'Portfolio not found'
       });
     }
-
-    const portfolio = portfolioResult.rows[0];
 
     let exportData;
     let contentType;
@@ -171,8 +179,7 @@ export const downloadExport = async (req, res) => {
     console.error('Download export error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error downloading export',
-      error: error.message
+      message: 'Error downloading export'
     });
   }
 };
@@ -183,7 +190,7 @@ export const downloadExport = async (req, res) => {
  */
 export const getExportPreview = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
 
     // Verify portfolio ownership
@@ -253,8 +260,7 @@ export const getExportPreview = async (req, res) => {
     console.error('Get export preview error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error getting export preview',
-      error: error.message
+      message: 'Error getting export preview'
     });
   }
 };
@@ -265,7 +271,7 @@ export const getExportPreview = async (req, res) => {
  */
 export const getExportHistory = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
 
     // Verify portfolio ownership
@@ -295,8 +301,7 @@ export const getExportHistory = async (req, res) => {
     console.error('Get export history error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error getting export history',
-      error: error.message
+      message: 'Error getting export history'
     });
   }
 };
@@ -307,7 +312,7 @@ export const getExportHistory = async (req, res) => {
  */
 export const sendExportByEmail = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
     const { email, exportType } = req.body;
 
@@ -344,8 +349,7 @@ export const sendExportByEmail = async (req, res) => {
     console.error('Send export by email error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error sending export by email',
-      error: error.message
+      message: 'Error sending export by email'
     });
   }
 };
@@ -356,7 +360,7 @@ export const sendExportByEmail = async (req, res) => {
  */
 export const getExportStatistics = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
 
     // In a real implementation, this would query export statistics
     res.status(200).json({
@@ -374,8 +378,7 @@ export const getExportStatistics = async (req, res) => {
     console.error('Get export statistics error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error getting export statistics',
-      error: error.message
+      message: 'Error getting export statistics'
     });
   }
 };

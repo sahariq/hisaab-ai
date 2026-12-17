@@ -22,7 +22,7 @@ export const calculatePortfolioPurification = async (portfolioId, year = new Dat
         h.id,
         h.symbol,
         h.shares,
-        h.shariah_status,
+        UPPER(h.shariah_status) AS shariah_status,
         COALESCE((
           SELECT SUM(dividend_amount) 
           FROM dividends 
@@ -37,7 +37,7 @@ export const calculatePortfolioPurification = async (portfolioId, year = new Dat
       FROM holdings h
       JOIN portfolios p ON h.portfolio_id = p.id
       WHERE p.id = $1 AND h.is_deleted = false
-      AND h.shariah_status IN ('DOUBTFUL', 'HARAM')
+      AND UPPER(h.shariah_status) IN ('DOUBTFUL', 'HARAM')
     `, [portfolioId, year]);
     
     let totalPurification = 0;
@@ -74,7 +74,7 @@ export const calculatePortfolioPurification = async (portfolioId, year = new Dat
     const historyResult = await pool.query(`
       SELECT * FROM purification_history
       WHERE portfolio_id = $1 AND year = $2
-      ORDER BY calculated_at DESC
+      ORDER BY purified_at DESC
     `, [portfolioId, year]);
     
     return {

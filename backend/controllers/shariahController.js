@@ -11,10 +11,10 @@ export const checkStockCompliance = async (req, res) => {
   try {
     const { symbol } = req.params;
 
-    if (!symbol || symbol.length !== 4) {
+    if (!symbol || !/^[A-Za-z0-9]{2,10}$/.test(symbol)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid symbol. Symbol must be 4 characters.'
+        message: 'Invalid symbol. Symbol must be 2-10 letters or digits.'
       });
     }
 
@@ -68,8 +68,7 @@ export const checkStockCompliance = async (req, res) => {
     console.error('Check stock compliance error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error checking stock compliance',
-      error: error.message
+      message: 'Error checking stock compliance'
     });
   } finally {
     client.release();
@@ -150,7 +149,9 @@ export const checkPortfolioCompliance = async (req, res) => {
         complianceStatus = complianceResult;
       }
 
-      const holdingValue = holding.current_value || 0;
+      // pg returns DECIMAL columns as strings; convert before doing arithmetic.
+      const holdingValue = parseFloat(holding.current_value) || 0;
+      const holdingPurification = parseFloat(complianceStatus.purificationAmount) || 0;
 
       // Categorize by status
       if (complianceStatus.status === 'HALAL') {
@@ -163,10 +164,10 @@ export const checkPortfolioCompliance = async (req, res) => {
           status: complianceStatus.status,
           complianceScore: complianceStatus.complianceScore,
           holdingValue,
-          purificationAmount: complianceStatus.purificationAmount || 0,
+          purificationAmount: holdingPurification,
           violations: complianceStatus.violations || []
         });
-        totalPurificationNeeded += complianceStatus.purificationAmount || 0;
+        totalPurificationNeeded += holdingPurification;
       } else if (complianceStatus.status === 'HARAM') {
         haramValue += holdingValue;
         nonCompliantHoldings.push({
@@ -175,10 +176,12 @@ export const checkPortfolioCompliance = async (req, res) => {
           status: complianceStatus.status,
           complianceScore: 0,
           holdingValue,
-          purificationAmount: holdingValue, // Full value needs purification
+          // The remedy for a haram holding is divestment, not donating the principal;
+          // income already received from it is purified via /api/purification.
+          purificationAmount: 0,
+          action: 'divest',
           reason: complianceStatus.reason || 'Haram business'
         });
-        totalPurificationNeeded += holdingValue;
       }
 
       holdingDetails.push({
@@ -191,11 +194,11 @@ export const checkPortfolioCompliance = async (req, res) => {
         shariahStatus: complianceStatus.status,
         complianceScore: complianceStatus.complianceScore,
         dividendYield: holding.dividend_yield,
-        purificationAmount: complianceStatus.purificationAmount || 0
+        purificationAmount: holdingPurification
       });
     }
 
-    const totalValue = portfolio.total_value || 0;
+    const totalValue = parseFloat(portfolio.total_value) || 0;
     const overallCompliancePercentage = totalValue > 0 
       ? ((halalValue / totalValue) * 100).toFixed(2)
       : 100;
@@ -224,8 +227,7 @@ export const checkPortfolioCompliance = async (req, res) => {
     console.error('Check portfolio compliance error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error checking portfolio compliance',
-      error: error.message
+      message: 'Error checking portfolio compliance'
     });
   } finally {
     client.release();
@@ -277,8 +279,7 @@ export const getComplianceHistory = async (req, res) => {
     console.error('Get compliance history error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching compliance history',
-      error: error.message
+      message: 'Error fetching compliance history'
     });
   } finally {
     client.release();
@@ -314,8 +315,7 @@ export const getAllCompliantStocks = async (req, res) => {
     console.error('Get all compliant stocks error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching compliant stocks',
-      error: error.message
+      message: 'Error fetching compliant stocks'
     });
   } finally {
     client.release();

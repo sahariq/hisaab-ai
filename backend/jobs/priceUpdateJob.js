@@ -7,7 +7,7 @@ import cron from 'node-cron';
 import { updateMarketData } from '../services/marketDataService.js';
 import { pool } from '../config/database.js';
 import logger from '../utils/logger.js';
-import { emitStockUpdate, broadcastMarketUpdate } from '../socket/socketManager.js';
+import { broadcastStockUpdate as emitStockUpdate, broadcastMarketLive as broadcastMarketUpdate } from '../config/socket.js';
 
 /**
  * Update all stock prices in market_data table
@@ -22,9 +22,9 @@ const updateAllPrices = async () => {
     
     // Get updated prices to broadcast
     const { rows: updatedPrices } = await pool.query(`
-      SELECT symbol, price, timestamp 
+      SELECT symbol, price, last_updated AS timestamp
       FROM market_data 
-      WHERE timestamp >= NOW() - INTERVAL '5 minutes'
+      WHERE last_updated >= NOW() - INTERVAL '5 minutes'
     `);
     
     // Emit real-time updates via WebSocket

@@ -1,5 +1,5 @@
 import express from 'express';
-import { authMiddleware, optionalAuth } from '../middleware/auth.js';
+import { authMiddleware } from '../middleware/auth.js';
 import {
   checkStockCompliance,
   checkPortfolioCompliance,

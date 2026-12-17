@@ -1,4 +1,4 @@
-/api/notifications/history:
+/api/notifications:
   get:
     tags:
       - Notifications
@@ -31,13 +31,17 @@
                       createdAt:
                         type: string
 
-/api/notifications/unsubscribe:
-  put:
+/api/notifications/unsubscribe/{token}:
+  get:
     tags:
       - Notifications
-    summary: Unsubscribe from email notifications
-    security:
-      - bearerAuth: []
+    summary: Unsubscribe from email notifications (link sent in emails)
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
     responses:
       200:
         description: Unsubscribed successfully

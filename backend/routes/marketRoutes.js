@@ -28,55 +28,55 @@ router.use(marketRateLimiter);
  * @desc    Get live price for a stock
  * @access  Private
  */
-router.get('/market/live/:symbol', getLiveStockPrice);
+router.get('/live/:symbol', getLiveStockPrice);
 
 /**
  * @route   GET /api/market/kse100
  * @desc    Get KSE-100 index value
  * @access  Private
  */
-router.get('/market/kse100', getKSE100);
+router.get('/kse100', getKSE100);
 
 /**
  * @route   GET /api/market/kmi30
  * @desc    Get KMI-30 Shariah index value
  * @access  Private
  */
-router.get('/market/kmi30', getKMI30);
+router.get('/kmi30', getKMI30);
 
 /**
  * @route   GET /api/market/top-movers
  * @desc    Get top gainers and losers
  * @access  Private
  */
-router.get('/market/top-movers', getTopMoversList);
+router.get('/top-movers', getTopMoversList);
 
 /**
  * @route   GET /api/market/sectors
  * @desc    Get sector performance summary
  * @access  Private
  */
-router.get('/market/sectors', getSectorSummary);
+router.get('/sectors', getSectorSummary);
 
 /**
  * @route   GET /api/market/historical/:symbol
  * @desc    Get historical prices for a stock
  * @access  Private
  */
-router.get('/market/historical/:symbol', getHistoricalStockData);
+router.get('/historical/:symbol', getHistoricalStockData);
 
 /**
  * @route   GET /api/market/all
  * @desc    Get all market data at once
  * @access  Private
  */
-router.get('/market/all', getAllMarketData);
+router.get('/all', getAllMarketData);
 
 /**
  * @route   POST /api/market/refresh
  * @desc    Manually refresh market data (admin only)
  * @access  Private/Admin
  */
-router.post('/market/refresh', refreshMarketData);
+router.post('/refresh', refreshMarketData);
 
 export default router;

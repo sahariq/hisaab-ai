@@ -2,11 +2,11 @@ import Joi from 'joi';
 
 export const createHoldingSchema = Joi.object({
   symbol: Joi.string()
-    .length(4)
+    .pattern(/^[A-Za-z0-9]{2,10}$/)
     .uppercase()
     .required()
     .messages({
-      'string.length': 'Symbol must be exactly 4 characters',
+      'string.pattern.base': 'Symbol must be 2-10 letters or digits (e.g. HBL, ENGRO)',
       'string.uppercase': 'Symbol must be uppercase',
       'any.required': 'Symbol is required'
     }),
@@ -73,7 +73,7 @@ export const bulkImportSchema = Joi.object({
     .items(
       Joi.object({
         symbol: Joi.string()
-          .length(4)
+          .pattern(/^[A-Za-z0-9]{2,10}$/)
           .uppercase()
           .required(),
         companyName: Joi.string()

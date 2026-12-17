@@ -7,7 +7,7 @@ import cron from 'node-cron';
 import { pool } from '../config/database.js';
 import { checkShariahCompliance } from '../services/shariahService.js';
 import logger from '../utils/logger.js';
-import { emitShariahAlert } from '../socket/socketManager.js';
+import { emitShariahAlert } from '../config/socket.js';
 import { sendShariahStatusChangeAlert } from '../services/notificationService.js';
 
 /**

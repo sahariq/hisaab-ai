@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { PSX_DEMO_STOCKS } from '../data/psxDemoData.js';
 
 dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env') });
 
@@ -20,18 +21,16 @@ const pool = new Pool({
 
 const CLEAR = process.argv.includes('--clear');
 
-const PSX_STOCKS = [
-  { symbol: 'MARI', name: 'Mari Petroleum Company Limited', sector: 'Energy', status: 'HALAL', price: 342.50 },
-  { symbol: 'ENGRO', name: 'Engro Corporation Limited', sector: 'Fertilizer', status: 'HALAL', price: 285.75 },
-  { symbol: 'HBL', name: 'Habib Bank Limited', sector: 'Banking', status: 'HARAM', price: 156.20 },
-  { symbol: 'LUCK', name: 'Lucky Cement Limited', sector: 'Cement', status: 'HALAL', price: 925.00 },
-  { symbol: 'PSO', name: 'Pakistan State Oil Company', sector: 'Energy', status: 'HALAL', price: 198.40 },
-  { symbol: 'MCB', name: 'MCB Bank Limited', sector: 'Banking', status: 'HARAM', price: 172.80 },
-  { symbol: 'OGDC', name: 'Oil & Gas Development Company', sector: 'Energy', status: 'HALAL', price: 88.60 },
-  { symbol: 'UBL', name: 'United Bank Limited', sector: 'Banking', status: 'HARAM', price: 196.00 },
-  { symbol: 'BAHL', name: 'Bank Al-Habib Limited', sector: 'Banking', status: 'HARAM', price: 112.50 },
-  { symbol: 'EFERT', name: 'Engro Fertilizers Limited', sector: 'Fertilizer', status: 'HALAL', price: 85.30 },
-];
+const PSX_STOCKS = PSX_DEMO_STOCKS.filter((s) => s.seed);
+
+const titleCase = (s) => s.charAt(0) + s.slice(1).toLowerCase(); // HALAL -> Halal
+
+// Deterministic pseudo-random so every seed produces the same demo data.
+let rngState = 42;
+const rand = () => {
+  rngState = (rngState * 1103515245 + 12345) % 2 ** 31;
+  return rngState / 2 ** 31;
+};
 
 async function seed() {
   const client = await pool.connect();
@@ -41,7 +40,33 @@ async function seed() {
     if (CLEAR) {
       console.log('[seed] Clearing existing seed data...');
       await client.query(`DELETE FROM users WHERE email = 'demo@hisaabai.com'`);
+      await client.query('DELETE FROM index_history');
     }
+
+    // ── Reference data: companies + index history ─────────────────────────────
+    for (const s of PSX_DEMO_STOCKS) {
+      await client.query(
+        `INSERT INTO companies (symbol, name, sector) VALUES ($1, $2, $3)
+         ON CONFLICT (symbol) DO UPDATE SET name = EXCLUDED.name, sector = EXCLUDED.sector`,
+        [s.symbol, s.name, s.sector]
+      );
+    }
+
+    // Walk backwards from yesterday's close so history lines up with the live demo feed
+    // (utils/marketDataService.js: KSE-100 78,452.50 -125.50, KMI-30 121,340.75 -210.25).
+    for (const [indexName, lastClose] of [['KSE-100', 78327.0], ['KMI-30', 121130.5]]) {
+      let value = lastClose;
+      for (let daysAgo = 1; daysAgo <= 365; daysAgo++) {
+        if (daysAgo > 1) value /= 1 + (rand() - 0.47) * 0.02; // gentle upward drift over the year
+        await client.query(
+          `INSERT INTO index_history (index_name, date, value)
+           VALUES ($1, CURRENT_DATE - $2::int, $3)
+           ON CONFLICT (index_name, date) DO NOTHING`,
+          [indexName, daysAgo, value.toFixed(2)]
+        );
+      }
+    }
+    console.log('[seed] Companies and index history ready');
 
     // ── Demo user ─────────────────────────────────────────────────────────────
     const passwordHash = await bcrypt.hash('Demo@1234', 12);
@@ -53,63 +78,82 @@ async function seed() {
       ['demo@hisaabai.com', passwordHash, 'Ahmed', 'Khan', '+92-300-1234567', 'Pakistan']
     );
     const userId = userRows[0].id;
-    console.log(`[seed] Demo user id=${userId}`);
 
-    // ── Demo portfolio ────────────────────────────────────────────────────────
-    const { rows: portRows } = await client.query(
-      `INSERT INTO portfolios (user_id, name, description, total_invested)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT DO NOTHING
-       RETURNING id`,
-      [userId, 'Main Portfolio', 'My primary Shariah-compliant PSX portfolio', 500000]
+    // ── Demo portfolio (idempotent: skip if it already exists) ────────────────
+    const existing = await client.query(
+      'SELECT id FROM portfolios WHERE user_id = $1 AND name = $2 AND is_deleted = false',
+      [userId, 'Main Portfolio']
     );
-
-    if (portRows.length === 0) {
-      console.log('[seed] Portfolio already exists — skipping holdings');
+    if (existing.rows.length > 0) {
+      console.log('[seed] Demo portfolio already exists, skipping holdings');
       await client.query('COMMIT');
       return;
     }
 
+    const { rows: portRows } = await client.query(
+      `INSERT INTO portfolios (user_id, name, description)
+       VALUES ($1, $2, $3) RETURNING id`,
+      [userId, 'Main Portfolio', 'My primary Shariah-compliant PSX portfolio']
+    );
     const portfolioId = portRows[0].id;
-    console.log(`[seed] Portfolio id=${portfolioId}`);
 
     // ── Holdings ──────────────────────────────────────────────────────────────
+    let totalInvested = 0;
+    let totalValue = 0;
+    let halalValue = 0;
     for (const stock of PSX_STOCKS) {
-      const shares = Math.floor(Math.random() * 200) + 50;
-      const avgCost = stock.price * (0.85 + Math.random() * 0.2);
+      const shares = Math.floor(rand() * 200) + 50;
+      const avgCost = +(stock.price * (0.85 + rand() * 0.2)).toFixed(2);
+      const invested = +(shares * avgCost).toFixed(2);
+      const current = +(shares * stock.price).toFixed(2);
+      const gain = current - invested;
+      totalInvested += invested;
+      totalValue += current;
+      if (stock.status === 'HALAL') halalValue += current;
 
-      await client.query(
+      const { rows: [holding] } = await client.query(
         `INSERT INTO holdings
-           (portfolio_id, symbol, company_name, sector, shares, avg_cost,
-            current_price, shariah_status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT DO NOTHING`,
-        [portfolioId, stock.symbol, stock.name, stock.sector,
-          shares, avgCost.toFixed(2), stock.price, stock.status]
+           (portfolio_id, symbol, company_name, sector, shares, avg_cost, current_price,
+            invested_amount, current_value, gain_loss, gain_loss_percentage, shariah_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         RETURNING id`,
+        [portfolioId, stock.symbol, stock.name, stock.sector, shares, avgCost, stock.price,
+          invested, current, gain.toFixed(2), ((gain / invested) * 100).toFixed(2),
+          titleCase(stock.status)]
       );
-    }
-    console.log(`[seed] Inserted ${PSX_STOCKS.length} holdings`);
 
-    // ── Market data ───────────────────────────────────────────────────────────
-    for (const stock of PSX_STOCKS) {
-      const change = (Math.random() * 10 - 5).toFixed(2);
-      await client.query(
-        `INSERT INTO market_data (symbol, price, change, change_percent, volume, timestamp)
-         VALUES ($1, $2, $3, $4, $5, NOW())
-         ON CONFLICT (symbol) DO UPDATE
-           SET price = EXCLUDED.price,
-               change = EXCLUDED.change,
-               change_percent = EXCLUDED.change_percent,
-               volume = EXCLUDED.volume,
-               timestamp = NOW()`,
-        [stock.symbol, stock.price, change,
-          ((change / stock.price) * 100).toFixed(2),
-          Math.floor(Math.random() * 5_000_000) + 100_000]
-      ).catch(() => {}); // skip if market_data table not present
+      // Two dividend payouts this year (~4-8% annual yield) so purification has income to work on.
+      for (const month of [3, 9]) {
+        const perShare = stock.price * (0.02 + rand() * 0.02);
+        await client.query(
+          `INSERT INTO dividends (holding_id, dividend_amount, payment_date)
+           VALUES ($1, $2, make_date(EXTRACT(YEAR FROM CURRENT_DATE)::int, $3, 15))`,
+          [holding.id, (shares * perShare).toFixed(2), month]
+        );
+      }
     }
+
+    // Holdings mirror the screening table (see migrations/004_demo_screening_data.sql).
+    await client.query(
+      `UPDATE holdings h SET shariah_status = sc.status, compliance_score = sc.compliance_score
+       FROM shariah_checks sc WHERE sc.symbol = h.symbol AND h.portfolio_id = $1`,
+      [portfolioId]
+    );
+
+    await client.query(
+      `UPDATE portfolios
+         SET total_invested = $2, total_value = $3, total_gain = $4,
+             gain_percentage = $5, halal_ratio = $6
+       WHERE id = $1`,
+      [portfolioId, totalInvested.toFixed(2), totalValue.toFixed(2),
+        (totalValue - totalInvested).toFixed(2),
+        (((totalValue - totalInvested) / totalInvested) * 100).toFixed(2),
+        ((halalValue / totalValue) * 100).toFixed(2)]
+    );
+    console.log(`[seed] Inserted ${PSX_STOCKS.length} holdings into portfolio ${portfolioId}`);
 
     await client.query('COMMIT');
-    console.log('[seed] Done');
+    console.log('[seed] Done. Log in with demo@hisaabai.com / Demo@1234');
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;

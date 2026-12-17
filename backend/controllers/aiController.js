@@ -12,8 +12,7 @@ import {
   getConversationHistory,
   createConversation,
   getUserConversations,
-  getTokenUsageStats,
-  trackTokenUsage
+  getTokenUsageStats
 } from '../utils/aiService.js';
 import { checkRateLimit, getRateLimitStatus } from '../utils/rateLimiter.js';
 
@@ -23,7 +22,7 @@ import { checkRateLimit, getRateLimitStatus } from '../utils/rateLimiter.js';
  */
 export const chatWithAI = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { message, conversationId, portfolioId } = req.body;
 
     // Validate input
@@ -188,8 +187,7 @@ export const chatWithAI = async (req, res) => {
     console.error('Chat with AI error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error processing chat request',
-      error: error.message
+      message: 'Error processing chat request'
     });
   }
 };
@@ -200,7 +198,7 @@ export const chatWithAI = async (req, res) => {
  */
 export const getConversations = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { limit = 20 } = req.query;
 
     const conversations = await getUserConversations(userId, parseInt(limit));
@@ -216,8 +214,7 @@ export const getConversations = async (req, res) => {
     console.error('Get conversations error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching conversations',
-      error: error.message
+      message: 'Error fetching conversations'
     });
   }
 };
@@ -228,7 +225,7 @@ export const getConversations = async (req, res) => {
  */
 export const getConversationDetail = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { conversationId } = req.params;
 
     // Verify conversation belongs to user
@@ -283,8 +280,7 @@ export const getConversationDetail = async (req, res) => {
     console.error('Get conversation detail error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching conversation',
-      error: error.message
+      message: 'Error fetching conversation'
     });
   }
 };
@@ -295,7 +291,7 @@ export const getConversationDetail = async (req, res) => {
  */
 export const deleteConversation = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { conversationId } = req.params;
 
     // Verify conversation belongs to user
@@ -331,8 +327,7 @@ export const deleteConversation = async (req, res) => {
     console.error('Delete conversation error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error deleting conversation',
-      error: error.message
+      message: 'Error deleting conversation'
     });
   }
 };
@@ -343,7 +338,7 @@ export const deleteConversation = async (req, res) => {
  */
 export const getRateLimitInfo = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
 
     const status = await getRateLimitStatus(userId, 'ai_chat');
 
@@ -362,8 +357,7 @@ export const getRateLimitInfo = async (req, res) => {
     console.error('Get rate limit error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching rate limit info',
-      error: error.message
+      message: 'Error fetching rate limit info'
     });
   }
 };
@@ -374,7 +368,6 @@ export const getRateLimitInfo = async (req, res) => {
  */
 export const getTokenUsageStatistics = async (req, res) => {
   try {
-    const userId = req.user.id;
     const { period = 'day' } = req.query;
 
     // Check if user is admin (in a real app, you'd have admin role check)
@@ -398,8 +391,7 @@ export const getTokenUsageStatistics = async (req, res) => {
     console.error('Get token usage statistics error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching token usage statistics',
-      error: error.message
+      message: 'Error fetching token usage statistics'
     });
   }
 };
@@ -410,7 +402,7 @@ export const getTokenUsageStatistics = async (req, res) => {
  */
 export const analyzeStock = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { symbol } = req.params;
 
     // Check rate limit
@@ -453,8 +445,7 @@ export const analyzeStock = async (req, res) => {
     console.error('Analyze stock error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error analyzing stock',
-      error: error.message
+      message: 'Error analyzing stock'
     });
   }
 };
@@ -465,7 +456,7 @@ export const analyzeStock = async (req, res) => {
  */
 export const checkCompliance = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { portfolioId } = req.params;
 
     // Check rate limit
@@ -508,8 +499,7 @@ export const checkCompliance = async (req, res) => {
     console.error('Check compliance error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error checking compliance',
-      error: error.message
+      message: 'Error checking compliance'
     });
   }
 };
@@ -520,7 +510,7 @@ export const checkCompliance = async (req, res) => {
  */
 export const calculatePurification = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { portfolioId } = req.params;
 
     // Check rate limit
@@ -563,8 +553,7 @@ export const calculatePurification = async (req, res) => {
     console.error('Calculate purification error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error calculating purification',
-      error: error.message
+      message: 'Error calculating purification'
     });
   }
 };

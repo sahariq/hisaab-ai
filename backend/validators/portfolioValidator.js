@@ -26,11 +26,11 @@ export const updatePortfolioSchema = Joi.object({
 
 export const createHoldingSchema = Joi.object({
   symbol: Joi.string()
-    .length(4)
+    .pattern(/^[A-Za-z0-9]{2,10}$/)
     .uppercase()
     .required()
     .messages({
-      'string.length': 'Symbol must be 4 characters',
+      'string.pattern.base': 'Symbol must be 2-10 letters or digits (e.g. HBL, ENGRO)',
       'any.required': 'Symbol is required'
     }),
   companyName: Joi.string()
@@ -78,7 +78,7 @@ export const createTransactionSchema = Joi.object({
   holdingId: Joi.number()
     .optional(),
   symbol: Joi.string()
-    .length(4)
+    .pattern(/^[A-Za-z0-9]{2,10}$/)
     .uppercase()
     .required(),
   action: Joi.string()

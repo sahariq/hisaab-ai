@@ -37,17 +37,24 @@ export const getLiveStockPrice = async (req, res) => {
       success: true,
       data: {
         symbol: priceData.symbol,
-        price: priceData.price,
+        price: priceData.currentPrice,
+        change: priceData.change,
+        changePercent: priceData.changePercent,
         timestamp: priceData.timestamp,
         currency: 'PKR'
       }
     });
   } catch (error) {
+    if (/not found/i.test(error.message)) {
+      return res.status(404).json({
+        success: false,
+        message: `No price data for ${req.params.symbol.toUpperCase()}`
+      });
+    }
     logger.error(`Get live price error for ${req.params.symbol}:`, error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching live price',
-      error: error.message
+      message: 'Error fetching live price'
     });
   }
 };
@@ -56,87 +63,59 @@ export const getLiveStockPrice = async (req, res) => {
  * GET /api/market/kse100
  * Get KSE-100 index value and movement
  */
-export const getKSE100 = async (req, res) => {
+const indexHandler = (indexName, fetchIndex) => async (req, res) => {
   try {
-    const indexData = await getKSE100Index();
-    
-    // Get previous day close for comparison
-    const previousResult = await pool.query(`
-      SELECT value FROM index_history 
-      WHERE index_name = 'KSE-100' 
-      AND date < CURRENT_DATE 
-      ORDER BY date DESC 
-      LIMIT 1
-    `);
-    
-    const previousClose = previousResult.rows[0]?.value || indexData.value;
-    const change = indexData.value - previousClose;
-    const changePercent = (change / previousClose) * 100;
-    
+    const indexData = await fetchIndex();
+    const value = +indexData.index;
+
+    // Previous close from stored history; fall back to the feed's own change.
+    const previousResult = await pool.query(
+      `SELECT value FROM index_history
+       WHERE index_name = $1 AND date < CURRENT_DATE
+       ORDER BY date DESC LIMIT 1`,
+      [indexName]
+    );
+    const previousClose = previousResult.rows[0] ? +previousResult.rows[0].value : value - indexData.change;
+    const change = value - previousClose;
+
     res.status(200).json({
       success: true,
       data: {
-        name: indexData.index,
-        value: indexData.value,
+        name: indexName,
+        value,
         change: +change.toFixed(2),
-        changePercent: +changePercent.toFixed(2),
+        changePercent: +((change / previousClose) * 100).toFixed(2),
         lastUpdated: new Date().toISOString()
       }
     });
   } catch (error) {
-    logger.error('Get KSE-100 error:', error);
+    logger.error(`Get ${indexName} error:`, error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching KSE-100 index',
-      error: error.message
+      message: `Error fetching ${indexName} index`
     });
   }
 };
+
+export const getKSE100 = indexHandler('KSE-100', getKSE100Index);
 
 /**
  * GET /api/market/kmi30
  * Get KMI-30 Shariah index value and movement
  */
-export const getKMI30 = async (req, res) => {
-  try {
-    const indexData = await getKMI30Index();
-    
-    const previousResult = await pool.query(`
-      SELECT value FROM index_history 
-      WHERE index_name = 'KMI-30' 
-      AND date < CURRENT_DATE 
-      ORDER BY date DESC 
-      LIMIT 1
-    `);
-    
-    const previousClose = previousResult.rows[0]?.value || indexData.value;
-    const change = indexData.value - previousClose;
-    const changePercent = (change / previousClose) * 100;
-    
-    res.status(200).json({
-      success: true,
-      data: {
-        name: indexData.index,
-        value: indexData.value,
-        change: +change.toFixed(2),
-        changePercent: +changePercent.toFixed(2),
-        lastUpdated: new Date().toISOString()
-      }
-    });
-  } catch (error) {
-    logger.error('Get KMI-30 error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error fetching KMI-30 index',
-      error: error.message
-    });
-  }
-};
+export const getKMI30 = indexHandler('KMI-30', getKMI30Index);
 
 /**
  * GET /api/market/top-movers
  * Get top gainers and losers for the day
  */
+const toMover = (m) => ({
+  symbol: m.symbol,
+  price: +m.currentPrice,
+  change: +m.change,
+  changePercent: +m.changePercent,
+});
+
 export const getTopMoversList = async (req, res) => {
   try {
     const movers = await getTopMovers();
@@ -144,18 +123,8 @@ export const getTopMoversList = async (req, res) => {
     res.status(200).json({
       success: true,
       data: {
-        gainers: movers.gainers.map(g => ({
-          symbol: g.symbol,
-          price: +g.price,
-          change: +g.change,
-          changePercent: +(g.change / (g.price - g.change) * 100).toFixed(2)
-        })),
-        losers: movers.losers.map(l => ({
-          symbol: l.symbol,
-          price: +l.price,
-          change: +l.change,
-          changePercent: +(l.change / (l.price - l.change) * 100).toFixed(2)
-        })),
+        gainers: (movers.topGainers || []).map(toMover),
+        losers: (movers.topLosers || []).map(toMover),
         lastUpdated: new Date().toISOString()
       }
     });
@@ -163,8 +132,7 @@ export const getTopMoversList = async (req, res) => {
     logger.error('Get top movers error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching top movers',
-      error: error.message
+      message: 'Error fetching top movers'
     });
   }
 };
@@ -182,7 +150,7 @@ export const getSectorSummary = async (req, res) => {
       SELECT sector, SUM(volume) as total_volume
       FROM market_data md
       JOIN companies c ON md.symbol = c.symbol
-      WHERE md.timestamp > NOW() - INTERVAL '1 day'
+      WHERE md.last_updated > NOW() - INTERVAL '1 day'
       GROUP BY sector
     `);
     
@@ -207,8 +175,7 @@ export const getSectorSummary = async (req, res) => {
     logger.error('Get sector summary error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching sector performance',
-      error: error.message
+      message: 'Error fetching sector performance'
     });
   }
 };
@@ -239,9 +206,9 @@ export const getHistoricalStockData = async (req, res) => {
         SELECT timestamp, price
         FROM price_history
         WHERE symbol = $1 
-        AND timestamp > NOW() - INTERVAL '${days} days'
+        AND timestamp > NOW() - make_interval(days => $2)
         ORDER BY timestamp ASC
-      `, [symbol.toUpperCase()]);
+      `, [symbol.toUpperCase(), Math.min(Math.max(parseInt(days, 10) || 30, 1), 365)]);
       historicalData = result.rows;
     }
     
@@ -261,8 +228,7 @@ export const getHistoricalStockData = async (req, res) => {
     logger.error('Get historical data error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching historical data',
-      error: error.message
+      message: 'Error fetching historical data'
     });
   }
 };
@@ -292,8 +258,7 @@ export const refreshMarketData = async (req, res) => {
     logger.error('Refresh market data error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error refreshing market data',
-      error: error.message
+      message: 'Error refreshing market data'
     });
   }
 };
@@ -316,11 +281,11 @@ export const getAllMarketData = async (req, res) => {
       data: {
         indices: {
           kse100: {
-            value: kse100.value,
+            value: kse100.index,
             change: kse100.change
           },
           kmi30: {
-            value: kmi30.value,
+            value: kmi30.index,
             change: kmi30.change
           }
         },
@@ -333,8 +298,7 @@ export const getAllMarketData = async (req, res) => {
     logger.error('Get all market data error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching market data',
-      error: error.message
+      message: 'Error fetching market data'
     });
   }
 };

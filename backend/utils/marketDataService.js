@@ -2,23 +2,16 @@ import axios from 'axios';
 import pool from '../config/database.js';
 import { getFromCache, setInCache } from '../config/redis.js';
 import dotenv from 'dotenv';
+import { PSX_DEMO_STOCKS } from '../data/psxDemoData.js';
 
 dotenv.config();
 
 // PSX Market Data - Mock data for demonstration
 // In production, integrate with real PSX API or Alpha Vantage
-const PSX_MOCK_DATA = {
-  'MARI': { price: 342.50, change: 2.50, changePercent: 0.74, volume: 5234500 },
-  'ENGRO': { price: 392.45, change: -1.55, changePercent: -0.39, volume: 3421000 },
-  'LUCK': { price: 245.80, change: 3.20, changePercent: 1.32, volume: 2156000 },
-  'OGDC': { price: 168.90, change: 1.10, changePercent: 0.66, volume: 4567000 },
-  'FFC': { price: 202.50, change: -0.50, changePercent: -0.25, volume: 1234000 },
-  'HBL': { price: 142.35, change: 0.65, changePercent: 0.46, volume: 6789000 },
-  'MCB': { price: 385.20, change: -2.80, changePercent: -0.72, volume: 2345000 },
-  'PPL': { price: 156.75, change: 2.25, changePercent: 1.45, volume: 3456000 },
-  'DGKC': { price: 178.50, change: 1.50, changePercent: 0.85, volume: 1567000 },
-  'CHCC': { price: 89.50, change: -0.50, changePercent: -0.56, volume: 2234000 }
-};
+// Demo price feed keyed by symbol; see data/psxDemoData.js.
+const PSX_MOCK_DATA = Object.fromEntries(
+  PSX_DEMO_STOCKS.map(({ symbol, price, change, changePercent, volume }) => [symbol, { price, change, changePercent, volume }])
+);
 
 const KSE_100_DATA = {
   index: 78452.50,
@@ -27,7 +20,15 @@ const KSE_100_DATA = {
   high: 78650.00,
   low: 78200.00,
   volume: 125000000,
-  timestamp: new Date()
+};
+
+const KMI_30_DATA = {
+  index: 121340.75,
+  change: 210.25,
+  changePercent: 0.17,
+  high: 121600.00,
+  low: 120950.00,
+  volume: 48000000,
 };
 
 export const fetchLivePrice = async (symbol) => {
@@ -63,7 +64,7 @@ export const fetchLivePrice = async (symbol) => {
     return priceData;
   } catch (error) {
     console.error('Error fetching live price:', error);
-    throw new Error(`Error fetching price for ${symbol}: ${error.message}`);
+    throw new Error(`Error fetching price for ${symbol}: ${error.message}`, { cause: error });
   }
 };
 
@@ -107,37 +108,24 @@ export const fetchAlphaVantagePrice = async (symbol) => {
   }
 };
 
-export const fetchKSE100Index = async () => {
+// Demo index feeds (no free real-time PSX index API). Replace with a market data vendor in production.
+const fetchIndex = async (cacheKey, data, label) => {
   try {
-    const cacheKey = 'index:KSE100';
-
-    // Check cache first
     const cachedIndex = await getFromCache(cacheKey);
     if (cachedIndex) {
       return { ...cachedIndex, cached: true };
     }
 
-    // Use mock data (replace with real API in production)
-    const indexData = {
-      index: KSE_100_DATA.index,
-      change: KSE_100_DATA.change,
-      changePercent: KSE_100_DATA.changePercent,
-      high: KSE_100_DATA.high,
-      low: KSE_100_DATA.low,
-      volume: KSE_100_DATA.volume,
-      timestamp: new Date(),
-      cached: false
-    };
-
-    // Cache for 60 seconds
+    const indexData = { ...data, timestamp: new Date(), cached: false };
     await setInCache(cacheKey, indexData, 60);
-
     return indexData;
   } catch (error) {
-    console.error('Error fetching KSE-100 index:', error);
-    throw new Error(`Error fetching KSE-100 index: ${error.message}`);
+    throw new Error(`Error fetching ${label} index: ${error.message}`, { cause: error });
   }
 };
+
+export const fetchKSE100Index = () => fetchIndex('index:KSE100', KSE_100_DATA, 'KSE-100');
+export const fetchKMI30Index = () => fetchIndex('index:KMI30', KMI_30_DATA, 'KMI-30');
 
 export const fetchTopMovers = async () => {
   try {
@@ -188,7 +176,7 @@ export const fetchTopMovers = async () => {
     return moversData;
   } catch (error) {
     console.error('Error fetching top movers:', error);
-    throw new Error(`Error fetching top movers: ${error.message}`);
+    throw new Error(`Error fetching top movers: ${error.message}`, { cause: error });
   }
 };
 
@@ -231,10 +219,10 @@ export const getHistoricalData = async (symbol, days = 30) => {
     const result = await pool.query(
       `SELECT symbol, price, change_percentage, volume, last_updated
        FROM market_data
-       WHERE symbol = $1 AND last_updated >= NOW() - INTERVAL '${days} days'
+       WHERE symbol = $1 AND last_updated >= NOW() - make_interval(days => $2)
        ORDER BY last_updated DESC
        LIMIT 100`,
-      [symbol.toUpperCase()]
+      [symbol.toUpperCase(), parseInt(days, 10) || 30]
     );
 
     return result.rows.map(row => ({
@@ -246,7 +234,7 @@ export const getHistoricalData = async (symbol, days = 30) => {
     }));
   } catch (error) {
     console.error('Error fetching historical data:', error);
-    throw new Error(`Error fetching historical data: ${error.message}`);
+    throw new Error(`Error fetching historical data: ${error.message}`, { cause: error });
   }
 };
 
@@ -276,6 +264,6 @@ export const getMarketStats = async () => {
     };
   } catch (error) {
     console.error('Error fetching market stats:', error);
-    throw new Error(`Error fetching market stats: ${error.message}`);
+    throw new Error(`Error fetching market stats: ${error.message}`, { cause: error });
   }
 };

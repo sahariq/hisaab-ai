@@ -19,45 +19,45 @@ const router = express.Router();
 router.use(authenticate);
 
 /**
- * @route   GET /api/shariah/purify
+ * @route   GET /api/purification
  * @desc    Calculate purification amount
  * @access  Private
  */
-router.get('/shariah/purify', calculatePurification);
+router.get('/', calculatePurification);
 
 /**
- * @route   POST /api/shariah/purify/record
+ * @route   POST /api/purification/record
  * @desc    Save purification record
  * @access  Private
  */
-router.post('/shariah/purify/record', recordPurification);
+router.post('/record', recordPurification);
 
 /**
- * @route   GET /api/shariah/purify/certificate/:id
+ * @route   GET /api/purification/certificate/:id
  * @desc    Get purification certificate
  * @access  Private
  */
-router.get('/shariah/purify/certificate/:id', getPurificationCertificate);
+router.get('/certificate/:id', getPurificationCertificate);
 
 /**
- * @route   GET /api/shariah/purify/history
+ * @route   GET /api/purification/history
  * @desc    Get purification history
  * @access  Private
  */
-router.get('/shariah/purify/history', getPurificationHistoryList);
+router.get('/history', getPurificationHistoryList);
 
 /**
- * @route   GET /api/shariah/purify/due
+ * @route   GET /api/purification/due
  * @desc    Check if purification is due
  * @access  Private
  */
-router.get('/shariah/purify/due', checkPurificationDueStatus);
+router.get('/due', checkPurificationDueStatus);
 
 /**
- * @route   GET /api/shariah/purify/charities
+ * @route   GET /api/purification/charities
  * @desc    Get recommended charities
  * @access  Private
  */
-router.get('/shariah/purify/charities', getCharityList);
+router.get('/charities', getCharityList);
 
 export default router;

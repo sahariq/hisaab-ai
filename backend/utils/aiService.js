@@ -47,9 +47,8 @@ const PSX_STOCKS = {
 export const detectContextType = (message) => {
   const lowerMessage = message.toLowerCase();
 
-  // Stock analysis detection
-  const stockKeywords = ['analyze', 'stock', 'price', 'share', 'equity', 'symbol', 'ticker'];
-  if (stockKeywords.some(keyword => lowerMessage.includes(keyword)) || extractSymbol(message)) {
+  // A named ticker ("Is ENGRO halal?") always means stock analysis.
+  if (extractSymbol(message)) {
     return CONTEXT_TYPES.STOCK_ANALYSIS;
   }
 
@@ -83,6 +82,12 @@ export const detectContextType = (message) => {
     return CONTEXT_TYPES.INVESTMENT_ADVICE;
   }
 
+  // Generic stock words only after portfolio intents, so "analyze my portfolio" isn't a stock lookup.
+  const stockKeywords = ['analyze', 'stock', 'price', 'share', 'equity', 'symbol', 'ticker'];
+  if (stockKeywords.some(keyword => lowerMessage.includes(keyword))) {
+    return CONTEXT_TYPES.STOCK_ANALYSIS;
+  }
+
   // Risk assessment detection
   const riskKeywords = ['risk', 'volatility', 'safe', 'dangerous', 'stability', 'uncertainty'];
   if (riskKeywords.some(keyword => lowerMessage.includes(keyword))) {
@@ -97,15 +102,9 @@ export const detectContextType = (message) => {
  */
 export const extractSymbol = (message) => {
   const symbols = Object.keys(PSX_STOCKS);
-  const upperMessage = message.toUpperCase();
-
-  for (const symbol of symbols) {
-    if (upperMessage.includes(symbol)) {
-      return symbol;
-    }
-  }
-
-  return null;
+  // Whole words only: "MARI" must not match inside "SUMMARIZE".
+  const words = new Set(message.toUpperCase().match(/[A-Z0-9]+/g) || []);
+  return symbols.find((symbol) => words.has(symbol)) || null;
 };
 
 /**
@@ -294,7 +293,7 @@ export const getPortfolioAnalysisContext = async (userId, portfolioId) => {
     // Get holdings with detailed info
     const holdingsResult = await pool.query(
       `SELECT h.symbol, h.company_name, h.sector, h.shares, h.avg_cost, h.current_price,
-              h.current_value, h.pnl, h.pnl_percentage, h.shariah_status, h.compliance_score,
+              h.current_value, h.gain_loss AS pnl, h.gain_loss_percentage AS pnl_percentage, h.shariah_status, h.compliance_score,
               sc.debt_ratio, sc.interest_income_ratio, sc.purification_amount
        FROM holdings h
        LEFT JOIN shariah_checks sc ON h.symbol = sc.symbol
@@ -675,7 +674,6 @@ const calculateMarketSentiment = (stocks) => {
   
   const gainers = stocks.filter(s => s.change_percentage > 0).length;
   const losers = stocks.filter(s => s.change_percentage < 0).length;
-  const neutral = stocks.length - gainers - losers;
   
   const gainerRatio = gainers / stocks.length;
   const loserRatio = losers / stocks.length;
@@ -706,7 +704,7 @@ export const generateOpenAIResponse = async (message, contextType, context, conv
     const response = await axios.post(
       'https://api.openai.com/v1/chat/completions',
       {
-        model: process.env.OPENAI_MODEL || 'gpt-3.5-turbo',
+        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
         messages,
         temperature: 0.7,
         max_tokens: 800,
@@ -822,7 +820,7 @@ export const getTokenUsageStats = async (period = 'day') => {
  * Generate simulated AI response (for demo/testing)
  */
 export const generateSimulatedResponse = (message, contextType, context, conversationHistory = []) => {
-  let response = '';
+  let response;
 
   switch (contextType) {
     case CONTEXT_TYPES.STOCK_ANALYSIS:

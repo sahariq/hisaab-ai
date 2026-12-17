@@ -50,8 +50,7 @@ export const getTransactions = async (req, res) => {
     console.error('Get transactions error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching transactions',
-      error: error.message
+      message: 'Error fetching transactions'
     });
   } finally {
     client.release();
@@ -132,8 +131,7 @@ export const createTransaction = async (req, res) => {
     console.error('Create transaction error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error creating transaction',
-      error: error.message
+      message: 'Error creating transaction'
     });
   } finally {
     client.release();
@@ -187,8 +185,7 @@ export const deleteTransaction = async (req, res) => {
     console.error('Delete transaction error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error deleting transaction',
-      error: error.message
+      message: 'Error deleting transaction'
     });
   } finally {
     client.release();

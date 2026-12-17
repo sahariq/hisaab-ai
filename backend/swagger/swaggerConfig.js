@@ -5,6 +5,12 @@
 
 import swaggerJsdoc from 'swagger-jsdoc';
 import swaggerUi from 'swagger-ui-express';
+import path from 'path';
+import { readdirSync, readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import YAML from 'yaml';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
 
 const options = {
   definition: {
@@ -186,12 +192,19 @@ const options = {
       { name: 'Notifications', description: 'Email & real-time notifications' }
     ]
   },
-  apis: [
-    './backend/routes/*.js',
-    './backend/controllers/*.js'
-  ]
+  apis: []
 };
 
 const specs = swaggerJsdoc(options);
+
+// Path definitions live in swagger/paths/*.yaml; shared schemas in swagger/components/*.yaml.
+// Resolved relative to this file so docs load regardless of the working directory.
+for (const file of readdirSync(path.join(here, 'paths')).filter((f) => f.endsWith('.yaml'))) {
+  Object.assign(specs.paths, YAML.parse(readFileSync(path.join(here, 'paths', file), 'utf8')));
+}
+for (const file of readdirSync(path.join(here, 'components')).filter((f) => f.endsWith('.yaml'))) {
+  const { components = {} } = YAML.parse(readFileSync(path.join(here, 'components', file), 'utf8'));
+  Object.assign(specs.components.schemas, components.schemas);
+}
 
 export { swaggerUi, specs };

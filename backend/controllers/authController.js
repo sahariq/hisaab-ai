@@ -55,8 +55,7 @@ export const register = async (req, res) => {
     console.error('Register error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error registering user',
-      error: error.message
+      message: 'Error registering user'
     });
   } finally {
     client.release();
@@ -130,8 +129,7 @@ export const login = async (req, res) => {
     console.error('Login error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error logging in',
-      error: error.message
+      message: 'Error logging in'
     });
   } finally {
     client.release();
@@ -175,8 +173,7 @@ export const getCurrentUser = async (req, res) => {
     console.error('Get current user error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching user',
-      error: error.message
+      message: 'Error fetching user'
     });
   } finally {
     client.release();

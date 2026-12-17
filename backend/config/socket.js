@@ -1,6 +1,5 @@
 import { Server } from 'socket.io';
 import { verifyToken } from '../utils/jwt.js';
-import pool from './database.js';
 
 let io = null;
 
@@ -29,7 +28,7 @@ export const initializeSocket = (httpServer) => {
 
     try {
       const decoded = verifyToken(token);
-      socket.userId = decoded.id;
+      socket.userId = decoded.userId;
       socket.userEmail = decoded.email;
       next();
     } catch (error) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Database migration runner — applies schema.sql idempotently.
-import { readFileSync } from 'fs';
+// Database migration runner — applies backend/migrations/*.sql in order, each exactly once.
+import { readFileSync, readdirSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import pkg from 'pg';
@@ -27,12 +27,12 @@ const MIGRATIONS_TABLE = `
   );
 `;
 
-const MIGRATIONS = [
-  {
-    name: '001_initial_schema',
-    file: path.join(__dirname, '..', '..', 'database', 'schema.sql'),
-  },
-];
+// Every .sql file in backend/migrations, applied once each in filename order.
+const MIGRATIONS_DIR = path.join(__dirname, '..', 'migrations');
+const MIGRATIONS = readdirSync(MIGRATIONS_DIR)
+  .filter((f) => f.endsWith('.sql'))
+  .sort()
+  .map((f) => ({ name: f.replace(/\.sql$/, ''), file: path.join(MIGRATIONS_DIR, f) }));
 
 async function runMigrations() {
   console.log('[migrate] Connecting to database...');

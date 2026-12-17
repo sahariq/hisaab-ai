@@ -279,26 +279,3 @@
                       type: number
                     efficiency:
                       type: number
-  get:
-    tags:
-      - AI
-    summary: Get AI insights for portfolio
-    security:
-      - bearerAuth: []
-    responses:
-      200:
-        description: Portfolio insights generated
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                success:
-                  type: boolean
-                data:
-                  type: object
-                  properties:
-                    insights:
-                      type: string
-                    portfolio:
-                      $ref: '#/components/schemas/Portfolio'

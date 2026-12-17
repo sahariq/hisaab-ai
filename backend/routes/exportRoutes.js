@@ -16,52 +16,52 @@ const router = express.Router();
 router.use(authenticate);
 
 /**
- * @route   GET /api/portfolio/:id/export/csv
+ * @route   GET /api/export/portfolio/:id/csv
  * @desc    Generate CSV export token
  * @access  Private
  */
-router.get('/portfolio/:id/export/csv', generateCSVExportToken);
+router.get('/portfolio/:id/csv', generateCSVExportToken);
 
 /**
- * @route   GET /api/portfolio/:id/export/pdf
+ * @route   GET /api/export/portfolio/:id/pdf
  * @desc    Generate PDF export token
  * @access  Private
  */
-router.get('/portfolio/:id/export/pdf', generatePDFExportToken);
+router.get('/portfolio/:id/pdf', generatePDFExportToken);
 
 /**
- * @route   GET /api/portfolio/:id/export/preview
+ * @route   GET /api/export/portfolio/:id/preview
  * @desc    Get export preview data
  * @access  Private
  */
-router.get('/portfolio/:id/export/preview', getExportPreview);
+router.get('/portfolio/:id/preview', getExportPreview);
 
 /**
- * @route   GET /api/portfolio/:id/export/history
+ * @route   GET /api/export/portfolio/:id/history
  * @desc    Get export history
  * @access  Private
  */
-router.get('/portfolio/:id/export/history', getExportHistory);
+router.get('/portfolio/:id/history', getExportHistory);
 
 /**
- * @route   POST /api/portfolio/:id/export/send-email
+ * @route   POST /api/export/portfolio/:id/send-email
  * @desc    Send export via email
  * @access  Private
  */
-router.post('/portfolio/:id/export/send-email', sendExportByEmail);
+router.post('/portfolio/:id/send-email', sendExportByEmail);
 
 /**
  * @route   GET /api/export/download/:token
  * @desc    Download exported file
  * @access  Public (token-based)
  */
-router.get('/export/download/:token', downloadExport);
+router.get('/download/:token', downloadExport);
 
 /**
  * @route   GET /api/export/stats
  * @desc    Get export statistics
  * @access  Private
  */
-router.get('/export/stats', getExportStatistics);
+router.get('/stats', getExportStatistics);
 
 export default router;

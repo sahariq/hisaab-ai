@@ -1,17 +1,20 @@
 import pool from '../config/database.js';
 
 // PSX symbols database - in production, this would be fetched from an external API
+// Fallback list of actively traded PSX tickers, used when a symbol isn't in shariah_checks yet.
 const PSX_SYMBOLS = [
-  'MARI', 'ENGRO', 'LUCK', 'OGDC', 'FFC', 'HBL', 'MCB', 'PPL',
-  'DGKC', 'CHCC', 'HUBC', 'PKGS', 'SNGP', 'ATRL', 'BAHL', 'BAFL',
-  'BATA', 'BIPL', 'BNPL', 'BRPL', 'BWPL', 'CCOL', 'CEVT', 'CGCL',
-  'CHPL', 'COLG', 'CRBL', 'CTBL', 'DAWH', 'DCCI', 'DCPL', 'DEYS',
-  'DGNL', 'DKPL', 'DPLC', 'DSIL', 'DSLC', 'DSTM', 'DTEL', 'DWSB',
-  'EPCL', 'EPPL', 'FAPL', 'FCCL', 'FCTL', 'FECL', 'FFLC', 'FFPL',
-  'FGPL', 'FHPL', 'FIPL', 'FKPL', 'FLPL', 'FMCL', 'FMPL', 'FNPL',
-  'FPPL', 'FRPL', 'FSPL', 'FTPL', 'FVPL', 'FWPL', 'FXPL', 'FYPL',
-  'FZPL', 'GAPL', 'GBPL', 'GCPL', 'GDPL', 'GEPL', 'GFPL', 'GGPL',
-  'GHPL', 'GIPL', 'GJPL', 'GKPL', 'GLPL', 'GMPL', 'GNPL', 'GOPL'
+  // Energy / oil & gas
+  'OGDC', 'PPL', 'MARI', 'POL', 'PSO', 'SNGP', 'SSGC', 'ATRL', 'NRL', 'HUBC', 'KAPCO',
+  // Fertilizer & chemicals
+  'ENGRO', 'EFERT', 'FFC', 'FATIMA', 'EPCL', 'LOTCHEM',
+  // Cement
+  'LUCK', 'DGKC', 'MLCF', 'FCCL', 'CHCC', 'KOHC', 'PIOC', 'CHERAT',
+  // Banking (mostly non-compliant; listed so they can be screened)
+  'HBL', 'UBL', 'MCB', 'BAHL', 'BAFL', 'NBP', 'ABL', 'MEBL', 'BIPL', 'FABL',
+  // Tech & telecom
+  'SYS', 'TRG', 'NETSOL', 'AVN', 'PTC',
+  // Consumer, pharma, autos, textiles
+  'NESTLE', 'COLG', 'UNITY', 'SEARL', 'GLAXO', 'AGP', 'INDU', 'HCAR', 'PSMC', 'MTL', 'NML', 'ILP', 'PKGS',
 ];
 
 export const validateSymbolExists = async (symbol) => {
@@ -34,7 +37,7 @@ export const validateSymbolExists = async (symbol) => {
     return false;
   } catch (error) {
     console.error('Error validating symbol:', error);
-    throw new Error('Error validating symbol');
+    throw new Error('Error validating symbol', { cause: error });
   }
 };
 
@@ -64,7 +67,7 @@ export const getSymbolInfo = async (symbol) => {
     return null;
   } catch (error) {
     console.error('Error getting symbol info:', error);
-    throw new Error('Error fetching symbol information');
+    throw new Error('Error fetching symbol information', { cause: error });
   }
 };
 
@@ -85,6 +88,6 @@ export const getAllSymbols = async () => {
     }));
   } catch (error) {
     console.error('Error getting all symbols:', error);
-    throw new Error('Error fetching symbols');
+    throw new Error('Error fetching symbols', { cause: error });
   }
 };

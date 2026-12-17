@@ -16,11 +16,10 @@ export const authMiddleware = (req, res, next) => {
     const decoded = verifyToken(token);
     req.user = decoded;
     next();
-  } catch (error) {
+  } catch {
     return res.status(401).json({
       success: false,
-      message: 'Invalid or expired token',
-      error: error.message
+      message: 'Invalid or expired token'
     });
   }
 };

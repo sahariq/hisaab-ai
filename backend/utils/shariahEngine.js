@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { toAppStatus, toDbStatus } from './shariahStatus.js';
 
 // Business screening - prohibited sectors and activities
 const PROHIBITED_SECTORS = [
@@ -43,7 +44,7 @@ export const analyzeStockCompliance = async (symbol, companyData = {}) => {
         return {
           symbol: check.symbol,
           companyName: check.company_name,
-          status: check.status,
+          status: toAppStatus(check.status),
           complianceScore: check.compliance_score,
           debtRatio: check.debt_ratio,
           interestIncomeRatio: check.interest_income_ratio,
@@ -109,13 +110,30 @@ export const analyzeStockCompliance = async (symbol, companyData = {}) => {
     };
   } catch (error) {
     console.error('Error analyzing stock compliance:', error);
-    throw new Error(`Error analyzing stock compliance: ${error.message}`);
+    throw new Error(`Error analyzing stock compliance: ${error.message}`, { cause: error });
   }
 };
+
+// Full-fledged Islamic banks are KMI-30 eligible even though they sit in the Banking sector.
+const ISLAMIC_BANK_SYMBOLS = new Set(['MEBL', 'BIPL', 'FABL']);
+const ISLAMIC_FINANCE_PATTERN = /\b(islamic|islami|meezan)\b/i;
+
+const isIslamicFinancialInstitution = (symbol, companyName) =>
+  ISLAMIC_BANK_SYMBOLS.has(String(symbol).toUpperCase()) || ISLAMIC_FINANCE_PATTERN.test(companyName);
+
+// Whole-word match so e.g. "riba" doesn't flag "Tribal Foods".
+const containsWord = (text, word) => new RegExp(`\\b${word}\\b`, 'i').test(text);
 
 export const performBusinessScreening = (symbol, companyData) => {
   const companyName = (companyData.companyName || symbol).toLowerCase();
   const sector = (companyData.sector || '').toLowerCase();
+
+  if (isIslamicFinancialInstitution(symbol, companyName)) {
+    return {
+      status: 'PASS',
+      reason: 'Islamic financial institution (exempt from conventional-finance exclusion)'
+    };
+  }
 
   // Check for prohibited sectors
   for (const prohibited of PROHIBITED_SECTORS) {
@@ -129,7 +147,7 @@ export const performBusinessScreening = (symbol, companyData) => {
 
   // Check for prohibited keywords in company name
   for (const keyword of PROHIBITED_KEYWORDS) {
-    if (companyName.includes(keyword)) {
+    if (containsWord(companyName, keyword)) {
       return {
         status: 'HARAM',
         reason: `Company name contains prohibited keyword: ${keyword}`
@@ -278,7 +296,7 @@ export const storeComplianceCheck = async (symbol, complianceData) => {
       [
         symbol.toUpperCase(),
         complianceData.companyName,
-        complianceData.status,
+        toDbStatus(complianceData.status),
         complianceData.complianceScore,
         complianceData.debtRatio || null,
         complianceData.interestIncomeRatio || null,
@@ -293,7 +311,7 @@ export const storeComplianceCheck = async (symbol, complianceData) => {
     return result.rows[0];
   } catch (error) {
     console.error('Error storing compliance check:', error);
-    throw new Error(`Error storing compliance check: ${error.message}`);
+    throw new Error(`Error storing compliance check: ${error.message}`, { cause: error });
   }
 };
 
@@ -312,7 +330,7 @@ export const getComplianceStatus = async (symbol) => {
     return {
       symbol: check.symbol,
       companyName: check.company_name,
-      status: check.status,
+      status: toAppStatus(check.status),
       complianceScore: check.compliance_score,
       debtRatio: check.debt_ratio,
       interestIncomeRatio: check.interest_income_ratio,
@@ -326,6 +344,6 @@ export const getComplianceStatus = async (symbol) => {
     };
   } catch (error) {
     console.error('Error getting compliance status:', error);
-    throw new Error(`Error getting compliance status: ${error.message}`);
+    throw new Error(`Error getting compliance status: ${error.message}`, { cause: error });
   }
 };

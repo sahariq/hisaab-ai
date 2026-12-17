@@ -14,7 +14,7 @@ import pool from '../config/database.js';
  */
 export const getPortfolioPerformance = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
     const { period = '1m' } = req.query;
 
@@ -59,8 +59,7 @@ export const getPortfolioPerformance = async (req, res) => {
     console.error('Get portfolio performance error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching portfolio performance',
-      error: error.message
+      message: 'Error fetching portfolio performance'
     });
   }
 };
@@ -71,7 +70,7 @@ export const getPortfolioPerformance = async (req, res) => {
  */
 export const getPortfolioAllocation = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
 
     // Get allocation data
@@ -106,8 +105,7 @@ export const getPortfolioAllocation = async (req, res) => {
     console.error('Get portfolio allocation error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching portfolio allocation',
-      error: error.message
+      message: 'Error fetching portfolio allocation'
     });
   }
 };
@@ -118,7 +116,7 @@ export const getPortfolioAllocation = async (req, res) => {
  */
 export const getShariahBreakdown = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
 
     // Get Shariah breakdown
@@ -152,8 +150,7 @@ export const getShariahBreakdown = async (req, res) => {
     console.error('Get Shariah breakdown error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching Shariah breakdown',
-      error: error.message
+      message: 'Error fetching Shariah breakdown'
     });
   }
 };
@@ -164,7 +161,7 @@ export const getShariahBreakdown = async (req, res) => {
  */
 export const getTopHoldings = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
     const { limit = 5 } = req.query;
 
@@ -202,8 +199,7 @@ export const getTopHoldings = async (req, res) => {
     console.error('Get top holdings error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching top holdings',
-      error: error.message
+      message: 'Error fetching top holdings'
     });
   }
 };
@@ -214,7 +210,7 @@ export const getTopHoldings = async (req, res) => {
  */
 export const getPortfolioStatistics = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
 
     // Get statistics
@@ -235,8 +231,7 @@ export const getPortfolioStatistics = async (req, res) => {
     console.error('Get portfolio statistics error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching portfolio statistics',
-      error: error.message
+      message: 'Error fetching portfolio statistics'
     });
   }
 };
@@ -247,7 +242,7 @@ export const getPortfolioStatistics = async (req, res) => {
  */
 export const getRiskMetrics = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
 
     // Get risk metrics
@@ -268,8 +263,7 @@ export const getRiskMetrics = async (req, res) => {
     console.error('Get risk metrics error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching risk metrics',
-      error: error.message
+      message: 'Error fetching risk metrics'
     });
   }
 };
@@ -280,7 +274,7 @@ export const getRiskMetrics = async (req, res) => {
  */
 export const getPortfolioDashboard = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
     const { period = '1m' } = req.query;
 
@@ -344,8 +338,7 @@ export const getPortfolioDashboard = async (req, res) => {
     console.error('Get portfolio dashboard error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching portfolio dashboard',
-      error: error.message
+      message: 'Error fetching portfolio dashboard'
     });
   }
 };
@@ -356,7 +349,7 @@ export const getPortfolioDashboard = async (req, res) => {
  */
 export const getPortfolioComparison = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user.userId;
     const { id: portfolioId } = req.params;
 
     // Get portfolio stats
@@ -404,8 +397,7 @@ export const getPortfolioComparison = async (req, res) => {
     console.error('Get portfolio comparison error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching portfolio comparison',
-      error: error.message
+      message: 'Error fetching portfolio comparison'
     });
   }
 };

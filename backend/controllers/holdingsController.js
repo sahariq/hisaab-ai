@@ -1,7 +1,7 @@
 import pool from '../config/database.js';
 import { validateSymbolExists, getSymbolInfo } from '../utils/psx.js';
-import { parseCSV, validateCSVHeaders, formatCSVError } from '../utils/csvParser.js';
-import { notifyHoldingUpdate, notifyPortfolioUpdate } from '../utils/realtimeService.js';
+import { parseCSV, validateCSVHeaders } from '../utils/csvParser.js';
+import { notifyHoldingUpdate } from '../utils/realtimeService.js';
 
 export const createHolding = async (req, res) => {
   const client = await pool.connect();
@@ -108,8 +108,7 @@ export const createHolding = async (req, res) => {
     console.error('Create holding error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error creating holding',
-      error: error.message
+      message: 'Error creating holding'
     });
   } finally {
     client.release();
@@ -204,8 +203,7 @@ export const updateHolding = async (req, res) => {
     console.error('Update holding error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error updating holding',
-      error: error.message
+      message: 'Error updating holding'
     });
   } finally {
     client.release();
@@ -259,8 +257,7 @@ export const deleteHolding = async (req, res) => {
     console.error('Delete holding error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error deleting holding',
-      error: error.message
+      message: 'Error deleting holding'
     });
   } finally {
     client.release();
@@ -310,7 +307,6 @@ export const bulkImportHoldings = async (req, res) => {
     validateCSVHeaders(headers);
 
     // Validate and process records
-    const validationErrors = [];
     const successfulHoldings = [];
     const failedHoldings = [];
 
@@ -419,8 +415,7 @@ export const bulkImportHoldings = async (req, res) => {
     console.error('Bulk import error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error importing holdings',
-      error: error.message
+      message: 'Error importing holdings'
     });
   } finally {
     client.release();
@@ -483,8 +478,7 @@ export const getHoldingsByPortfolio = async (req, res) => {
     console.error('Get holdings error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching holdings',
-      error: error.message
+      message: 'Error fetching holdings'
     });
   } finally {
     client.release();

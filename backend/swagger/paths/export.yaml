@@ -1,4 +1,4 @@
-/api/portfolio/{id}/export/csv:
+/api/export/portfolio/{id}/csv:
   get:
     tags:
       - Export
