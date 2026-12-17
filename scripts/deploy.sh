@@ -24,7 +24,7 @@ log "=== HisaabAI Deployment Started ==="
 log "Pulling latest code..."
 cd "$APP_DIR"
 git fetch origin
-git reset --hard origin/master
+git reset --hard origin/"${DEPLOY_BRANCH:-master}"
 
 # ── Backend dependencies ──────────────────────────────────────────────────────
 log "Installing backend dependencies..."

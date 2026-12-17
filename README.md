@@ -1,16 +1,135 @@
-# React + Vite
+# HisaabAI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**A Shariah-compliant portfolio tracker for the Pakistan Stock Exchange (PSX).**
+Track your holdings, screen each stock against KMI-30 style Islamic finance criteria, and work out how much dividend income has to be purified (donated) every year.
 
-Currently, two official plugins are available:
+[![CI](https://github.com/sahariq/hisaab-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/sahariq/hisaab-ai/actions/workflows/ci.yml)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+![Dashboard](docs/screenshots/dashboard.png)
 
-## React Compiler
+## Why
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Muslim investors on the PSX have to answer three questions that ordinary portfolio trackers don't:
 
-## Expanding the ESLint configuration
+1. **Is this company permissible?** Its core business can't be conventional banking, insurance, alcohol, tobacco or gambling.
+2. **Are its finances compliant?** Debt, interest income and non-compliant income have to stay below set thresholds.
+3. **How much do I purify?** The impure share of every dividend has to be given to charity.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+HisaabAI answers all three from your real holdings and shows the result next to normal portfolio metrics.
+
+## Features
+
+| | |
+|---|---|
+| **Portfolio** | Add/remove PSX holdings, live P&L, sector allocation, CSV and PDF reports |
+| **Shariah screening** | Business screen (prohibited sectors and keywords, with an exemption for Islamic banks such as Meezan) plus financial ratio screen |
+| **Purification** | Per-holding calculation: 100% of dividends from haram stocks, interest-income share for doubtful ones, a charity list and history |
+| **Market data** | KSE-100 and KMI-30 indices, top movers, sector performance |
+| **AI analyst** | Chat that answers from your own portfolio data. Uses OpenAI when `OPENAI_API_KEY` is set, otherwise rule-based answers (clearly labelled as demo mode) |
+| **Real-time** | Socket.io channels for price, portfolio and compliance alerts; cron jobs for price refresh, weekly re-screening and quarterly purification reminders |
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/shariah-check.png" alt="Shariah compliance check" /></td>
+    <td><img src="docs/screenshots/portfolio.png" alt="Portfolio" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/ai-analyst.png" alt="AI analyst" /></td>
+    <td align="center"><img src="docs/screenshots/mobile.png" alt="Mobile layout" width="260" /></td>
+  </tr>
+</table>
+
+## Tech stack
+
+- **Frontend:** React 19, Vite, React Router, Tailwind CSS, Radix UI (shadcn/ui), Axios
+- **Backend:** Node.js, Express, PostgreSQL, Redis, Socket.io, Joi, JWT, node-cron, PDFKit, Winston, Swagger/OpenAPI
+- **Quality:** Jest and Supertest (unit plus integration against real Postgres and Redis), ESLint, GitHub Actions, Docker Compose
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[React SPA<br/>Vite] -- REST + JWT --> API[Express API]
+  UI -- Socket.io --> API
+  API --> PG[(PostgreSQL<br/>portfolios, holdings,<br/>screening, dividends)]
+  API --> R[(Redis<br/>cache, rate limits,<br/>export tokens)]
+  API -. optional .-> OAI[OpenAI]
+  Jobs[node-cron jobs<br/>prices · re-screening ·<br/>purification reminders] --> PG
+  Jobs --> API
+```
+
+```
+backend/
+  app.js              Express app (middleware, routes); imported by tests
+  server.js           HTTP server, Socket.io, background jobs
+  routes/ controllers/ Request handling
+  utils/              Domain logic: shariahEngine, purificationCalculator, aiService, exportService
+  migrations/         Numbered SQL migrations, applied once each by scripts/migrate-db.js
+  data/               Demo PSX dataset shared by the price feed and the seed
+  tests/unit/         Screening rules, purification math, validators, auth, AI intent routing
+  tests/integration/  Full HTTP flows against a real database
+src/
+  pages/              Dashboard, Portfolio, Shariah Check, AI Insights, Login
+  api/                One module per backend resource
+  auth/               Session context and route guard
+```
+
+## Quick start
+
+Requires Docker and Node 20+.
+
+```bash
+git clone https://github.com/sahariq/hisaab-ai.git && cd hisaab-ai
+
+# API + Postgres + Redis (migrates and seeds a demo account automatically)
+docker compose up --build -d
+
+# Frontend
+npm install
+npm run dev            # http://localhost:5173
+```
+
+Click **Try the demo account** on the login page, or sign in with `demo@hisaabai.com` / `Demo@1234`.
+API docs (Swagger UI) are at <http://localhost:5000/api/docs>.
+
+### Running the API outside Docker
+
+```bash
+docker compose up -d db redis       # Postgres on 5433, Redis on 6380
+cd backend
+cp .env.example .env
+npm install
+npm run migrate && npm run seed
+npm run dev
+```
+
+## Testing
+
+```bash
+cd backend
+npm test                   # unit tests, no services needed
+npm run test:integration   # needs Postgres + Redis (docker compose up -d db redis && npm run migrate)
+cd .. && npm run lint      # frontend + backend
+```
+
+CI runs lint, the production build, unit tests and the integration suite against Postgres and Redis service containers on every push and pull request.
+
+## Engineering notes
+
+- **Screening is data-driven and tested.** `utils/shariahEngine.js` holds the rules. Keywords match whole words, so "riba" doesn't flag "Tribal Foods", and full Islamic banks are exempt from the banking exclusion.
+- **One status vocabulary.** The database stores `Halal | Doubtful | Haram` and the domain code uses uppercase. `utils/shariahStatus.js` converts at the boundary.
+- **Money arithmetic.** The pg driver is configured to return `NUMERIC` values as numbers, so totals are added rather than string-concatenated.
+- **Security.** Parameterized SQL everywhere (with a regression test for injection through query params), Joi validation, Helmet, rate limiting on credential endpoints, and no internal error details in responses. Export downloads use single-use Redis tokens bound to the requesting user.
+- **Honest demo data.** There is no free real-time PSX API, so prices and indices come from a labelled demo dataset (`backend/data/psxDemoData.js`) that is used consistently by both the price feed and the seed.
+
+## Limitations and next steps
+
+- Plug in a licensed PSX market-data feed in place of the demo dataset.
+- Source screening ratios from published financial statements and align the thresholds exactly with the current KMI-30 methodology (e.g. interest-bearing debt to total assets, illiquid-asset ratio).
+- Support multiple portfolios in the UI (the API already does).
+
+> HisaabAI is an educational project, not a fatwa or investment advice. Consult a qualified Shariah advisor before making investment decisions.
+
+## Authors
+
+Built by Sahar Iqbal and Yahya Hassan.
