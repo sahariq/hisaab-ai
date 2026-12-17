@@ -30,10 +30,10 @@ export const calculatePortfolioPurification = async (portfolioId, year = new Dat
           AND EXTRACT(YEAR FROM payment_date) = $2
         ), 0) as dividends_received,
         COALESCE((
-          SELECT interest_ratio 
-          FROM shariah_details 
+          SELECT noncompliant_income_ratio
+          FROM shariah_checks
           WHERE symbol = h.symbol
-        ), 0) as interest_ratio
+        ), 0) as noncompliant_income_ratio
       FROM holdings h
       JOIN portfolios p ON h.portfolio_id = p.id
       WHERE p.id = $1 AND h.is_deleted = false
@@ -51,7 +51,7 @@ export const calculatePortfolioPurification = async (portfolioId, year = new Dat
         purificationAmount = parseFloat(holding.dividends_received);
         calculationMethod = 'full_purification';
       } else { // DOUBTFUL
-        purificationAmount = parseFloat(holding.dividends_received) * parseFloat(holding.interest_ratio);
+        purificationAmount = parseFloat(holding.dividends_received) * parseFloat(holding.noncompliant_income_ratio);
         calculationMethod = 'percentage_based';
       }
       
@@ -64,7 +64,7 @@ export const calculatePortfolioPurification = async (portfolioId, year = new Dat
         shares: holding.shares,
         shariahStatus: holding.shariah_status,
         dividendsReceived: parseFloat(holding.dividends_received),
-        interestRatio: parseFloat(holding.interest_ratio),
+        nonCompliantIncomeRatio: parseFloat(holding.noncompliant_income_ratio),
         purificationAmount,
         calculationMethod
       });

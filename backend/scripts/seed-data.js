@@ -7,6 +7,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { PSX_DEMO_STOCKS } from '../data/psxDemoData.js';
+import { screenCompany, storeComplianceCheck, calculatePurificationAmount } from '../utils/shariahEngine.js';
 
 dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env') });
 
@@ -51,6 +52,31 @@ async function seed() {
         [s.symbol, s.name, s.sector]
       );
     }
+
+    // ── Shariah screening: status comes from the KMI rules engine, not from hand-entered data ──
+    const statusBySymbol = {};
+    for (const s of PSX_DEMO_STOCKS) {
+      const input = { companyName: s.name, sector: s.sector, marketPrice: s.price, ...(s.screening || {}) };
+      const result = screenCompany(s.symbol, input);
+      statusBySymbol[s.symbol] = result.status;
+      const purification = calculatePurificationAmount(input);
+      await storeComplianceCheck(s.symbol, {
+        ...input,
+        status: result.status,
+        complianceScore: result.complianceScore,
+        purificationAmount: purification.amount,
+        purificationPercentage: purification.percentage,
+        kmi30Eligible: result.status === 'HALAL',
+      }, client);
+    }
+    const counts = Object.values(statusBySymbol).reduce((a, st) => ({ ...a, [st]: (a[st] || 0) + 1 }), {});
+    console.log('[seed] Screened demo stocks:', counts);
+
+    // Existing holdings copy the status at insert time; re-sync them with the new screening.
+    await client.query(
+      `UPDATE holdings h SET shariah_status = sc.status, compliance_score = sc.compliance_score
+       FROM shariah_checks sc WHERE sc.symbol = h.symbol AND h.shariah_status IS DISTINCT FROM sc.status`
+    );
 
     // Walk backwards from yesterday's close so history lines up with the live demo feed
     // (utils/marketDataService.js: KSE-100 78,452.50 -125.50, KMI-30 121,340.75 -210.25).
@@ -109,7 +135,8 @@ async function seed() {
       const gain = current - invested;
       totalInvested += invested;
       totalValue += current;
-      if (stock.status === 'HALAL') halalValue += current;
+      const status = statusBySymbol[stock.symbol];
+      if (status === 'HALAL') halalValue += current;
 
       const { rows: [holding] } = await client.query(
         `INSERT INTO holdings
@@ -119,7 +146,7 @@ async function seed() {
          RETURNING id`,
         [portfolioId, stock.symbol, stock.name, stock.sector, shares, avgCost, stock.price,
           invested, current, gain.toFixed(2), ((gain / invested) * 100).toFixed(2),
-          titleCase(stock.status)]
+          titleCase(status)]
       );
 
       // Two dividend payouts this year (~4-8% annual yield) so purification has income to work on.
@@ -133,7 +160,7 @@ async function seed() {
       }
     }
 
-    // Holdings mirror the screening table (see migrations/004_demo_screening_data.sql).
+    // Holdings mirror the screening table.
     await client.query(
       `UPDATE holdings h SET shariah_status = sc.status, compliance_score = sc.compliance_score
        FROM shariah_checks sc WHERE sc.symbol = h.symbol AND h.portfolio_id = $1`,

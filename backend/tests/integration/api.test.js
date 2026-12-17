@@ -74,6 +74,12 @@ describe('portfolio and holdings', () => {
 });
 
 describe('shariah compliance', () => {
+  it('screens a stock against all six KMI criteria (requires npm run seed)', async () => {
+    const res = await request(app).get('/api/shariah/check/PSO').set(auth()).expect(200);
+    expect(res.body.data.status).toBe('DOUBTFUL'); // demo PSO carries 41% interest-bearing debt
+    expect(res.body.data.debtRatio).toBeCloseTo(0.41);
+  });
+
   it('returns numeric portfolio breakdowns (DECIMAL columns are parsed, not concatenated)', async () => {
     const res = await request(app).get(`/api/shariah/portfolio/${portfolioId}`).set(auth()).expect(200);
     const { halalValue, doubtfulValue, haramValue, totalValue, overallCompliancePercentage } = res.body.data;

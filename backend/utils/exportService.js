@@ -59,7 +59,7 @@ export const generatePortfolioCSV = async (userId, portfolioId) => {
         h.id, h.symbol, h.shares, h.avg_cost, h.current_price,
         h.invested_amount AS total_cost, h.current_value, h.gain_loss AS pnl, h.gain_loss_percentage AS pnl_percentage,
         h.sector, UPPER(h.shariah_status) AS shariah_status, h.compliance_score,
-        sc.debt_ratio, sc.interest_income_ratio, sc.kmi_30_eligible
+        sc.debt_ratio, sc.noncompliant_income_ratio, sc.kmi_30_eligible
       FROM holdings h
       LEFT JOIN shariah_checks sc ON h.symbol = sc.symbol
       WHERE h.portfolio_id = $1 AND h.is_deleted = false
@@ -101,7 +101,7 @@ export const generatePortfolioCSV = async (userId, portfolioId) => {
         `"${holding.shariah_status || 'N/A'}"`,
         parseFloat(holding.compliance_score || 0).toFixed(2),
         holding.debt_ratio ?? 'N/A',
-        holding.interest_income_ratio ?? 'N/A',
+        holding.noncompliant_income_ratio ?? 'N/A',
         holding.kmi_30_eligible ? 'Yes' : 'No'
       ].join(','));
     });

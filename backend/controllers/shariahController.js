@@ -4,10 +4,13 @@ import {
   storeComplianceCheck,
   getComplianceStatus
 } from '../utils/shariahEngine.js';
+import { getLivePrice } from '../services/marketDataService.js';
 
+/**
+ * GET /api/shariah/check/:symbol
+ * Screen one stock against the KMI criteria using stored financial ratios and the live price.
+ */
 export const checkStockCompliance = async (req, res) => {
-  const client = await pool.connect();
-
   try {
     const { symbol } = req.params;
 
@@ -18,51 +21,35 @@ export const checkStockCompliance = async (req, res) => {
       });
     }
 
-    // Get stock data from database if available
-    const stockData = await client.query(
-      `SELECT symbol, company_name, sector, debt_ratio, interest_income_ratio, 
-              cash_reserve_ratio, annual_dividend
-       FROM shariah_checks
-       WHERE symbol = $1`,
-      [symbol.toUpperCase()]
+    const upper = symbol.toUpperCase();
+    const { rows } = await pool.query(
+      `SELECT company_name, sector, debt_ratio, noncompliant_investments_ratio,
+              noncompliant_income_ratio, illiquid_assets_ratio, net_liquid_assets_per_share, annual_dividend
+       FROM shariah_checks WHERE symbol = $1`,
+      [upper]
     );
+    const row = rows[0];
+    const marketPrice = await getLivePrice(upper).then((p) => p.currentPrice).catch(() => null);
 
-    const companyData = stockData.rows.length > 0 ? {
-      companyName: stockData.rows[0].company_name,
-      sector: stockData.rows[0].sector,
-      debtRatio: stockData.rows[0].debt_ratio,
-      interestIncomeRatio: stockData.rows[0].interest_income_ratio,
-      cashReserveRatio: stockData.rows[0].cash_reserve_ratio,
-      annualDividend: stockData.rows[0].annual_dividend
-    } : {
-      companyName: symbol,
-      sector: 'Unknown'
-    };
+    const companyData = row ? {
+      companyName: row.company_name,
+      sector: row.sector,
+      debtRatio: row.debt_ratio,
+      nonCompliantInvestmentsRatio: row.noncompliant_investments_ratio,
+      nonCompliantIncomeRatio: row.noncompliant_income_ratio,
+      illiquidAssetsRatio: row.illiquid_assets_ratio,
+      netLiquidAssetsPerShare: row.net_liquid_assets_per_share,
+      annualDividend: row.annual_dividend,
+      marketPrice,
+    } : { companyName: upper, sector: 'Unknown', marketPrice };
 
-    // Analyze compliance
-    const complianceResult = await analyzeStockCompliance(symbol, companyData);
-
-    // Store result
-    await storeComplianceCheck(symbol, complianceResult);
+    const result = await analyzeStockCompliance(upper, companyData);
+    await storeComplianceCheck(upper, result);
 
     res.status(200).json({
       success: true,
       message: 'Stock compliance analysis completed',
-      data: {
-        symbol: complianceResult.symbol,
-        companyName: complianceResult.companyName,
-        status: complianceResult.status,
-        complianceScore: complianceResult.complianceScore,
-        debtRatio: complianceResult.debtRatio,
-        interestIncomeRatio: complianceResult.interestIncomeRatio,
-        cashReserveRatio: complianceResult.cashReserveRatio,
-        purificationAmount: complianceResult.purificationAmount,
-        purificationPercentage: complianceResult.purificationPercentage,
-        sector: complianceResult.sector,
-        kmi30Eligible: complianceResult.kmi30Eligible,
-        violations: complianceResult.violations || [],
-        cached: complianceResult.cached || false
-      }
+      data: result
     });
   } catch (error) {
     console.error('Check stock compliance error:', error);
@@ -70,8 +57,6 @@ export const checkStockCompliance = async (req, res) => {
       success: false,
       message: 'Error checking stock compliance'
     });
-  } finally {
-    client.release();
   }
 };
 
@@ -242,7 +227,8 @@ export const getComplianceHistory = async (req, res) => {
 
     const result = await client.query(
       `SELECT symbol, company_name, status, compliance_score, debt_ratio, 
-              interest_income_ratio, cash_reserve_ratio, purification_amount, 
+              noncompliant_investments_ratio, noncompliant_income_ratio, illiquid_assets_ratio,
+              net_liquid_assets_per_share, purification_amount,
               sector, kmi_30_eligible, last_checked, next_review_date
        FROM shariah_checks
        WHERE symbol = $1`,
@@ -266,8 +252,10 @@ export const getComplianceHistory = async (req, res) => {
         status: check.status,
         complianceScore: check.compliance_score,
         debtRatio: check.debt_ratio,
-        interestIncomeRatio: check.interest_income_ratio,
-        cashReserveRatio: check.cash_reserve_ratio,
+        nonCompliantInvestmentsRatio: check.noncompliant_investments_ratio,
+        nonCompliantIncomeRatio: check.noncompliant_income_ratio,
+        illiquidAssetsRatio: check.illiquid_assets_ratio,
+        netLiquidAssetsPerShare: check.net_liquid_assets_per_share,
         purificationAmount: check.purification_amount,
         sector: check.sector,
         kmi30Eligible: check.kmi_30_eligible,

@@ -197,7 +197,7 @@ export const notifyShariahStatusChange = async (symbol, oldStatus, newStatus) =>
   try {
     // Fetch stock details
     const result = await pool.query(
-      `SELECT company_name, sector, compliance_score, debt_ratio, interest_income_ratio
+      `SELECT company_name, sector, compliance_score, debt_ratio, noncompliant_income_ratio
        FROM shariah_checks
        WHERE symbol = $1`,
       [symbol]
@@ -214,7 +214,7 @@ export const notifyShariahStatusChange = async (symbol, oldStatus, newStatus) =>
       sector: stock.sector,
       complianceScore: parseFloat(stock.compliance_score),
       debtRatio: parseFloat(stock.debt_ratio),
-      interestIncomeRatio: parseFloat(stock.interest_income_ratio)
+      nonCompliantIncomeRatio: parseFloat(stock.noncompliant_income_ratio)
     });
 
     // Find all users with this stock and notify them

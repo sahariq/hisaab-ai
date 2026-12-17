@@ -144,8 +144,8 @@ export const getStockAnalysisContext = async (symbol) => {
 
     // Get shariah check info
     const shariahResult = await pool.query(
-      `SELECT status, compliance_score, debt_ratio, interest_income_ratio, 
-              cash_reserve_ratio, purification_amount, purification_percentage,
+      `SELECT status, compliance_score, debt_ratio, noncompliant_income_ratio,
+              noncompliant_investments_ratio, illiquid_assets_ratio, purification_amount, purification_percentage,
               kmi_30_eligible, last_checked, next_review_date
        FROM shariah_checks 
        WHERE symbol = $1`,
@@ -156,8 +156,9 @@ export const getStockAnalysisContext = async (symbol) => {
       status: 'Unknown',
       compliance_score: 0,
       debt_ratio: 0,
-      interest_income_ratio: 0,
-      cash_reserve_ratio: 0,
+      noncompliant_income_ratio: 0,
+      noncompliant_investments_ratio: 0,
+      illiquid_assets_ratio: 0,
       purification_amount: 0,
       purification_percentage: 0,
       kmi_30_eligible: false,
@@ -211,8 +212,9 @@ export const getStockAnalysisContext = async (symbol) => {
       shariahStatus: shariahData.status,
       complianceScore: shariahData.compliance_score,
       debtRatio: shariahData.debt_ratio,
-      interestIncomeRatio: shariahData.interest_income_ratio,
-      cashReserveRatio: shariahData.cash_reserve_ratio,
+      nonCompliantIncomeRatio: shariahData.noncompliant_income_ratio,
+      nonCompliantInvestmentsRatio: shariahData.noncompliant_investments_ratio,
+      illiquidAssetsRatio: shariahData.illiquid_assets_ratio,
       purificationAmount: shariahData.purification_amount,
       purificationPercentage: shariahData.purification_percentage,
       kmi30Eligible: shariahData.kmi_30_eligible,
@@ -294,7 +296,7 @@ export const getPortfolioAnalysisContext = async (userId, portfolioId) => {
     const holdingsResult = await pool.query(
       `SELECT h.symbol, h.company_name, h.sector, h.shares, h.avg_cost, h.current_price,
               h.current_value, h.gain_loss AS pnl, h.gain_loss_percentage AS pnl_percentage, h.shariah_status, h.compliance_score,
-              sc.debt_ratio, sc.interest_income_ratio, sc.purification_amount
+              sc.debt_ratio, sc.noncompliant_income_ratio, sc.purification_amount
        FROM holdings h
        LEFT JOIN shariah_checks sc ON h.symbol = sc.symbol
        WHERE h.portfolio_id = $1 AND h.is_deleted = false

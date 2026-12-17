@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageLoader, ErrorState } from '@/components/StateViews';
+import StockScreener from '@/components/StockScreener';
 import { getPortfolios } from '@/api/portfolio';
 import { portfolioCompliance } from '@/api/shariah';
 import { calculate as calculatePurification, getCharities } from '@/api/purification';
@@ -164,6 +165,8 @@ export default function ShariahCheck() {
           </Card>
         </div>
 
+        <StockScreener />
+
         {/* Recommendations from the screening engine */}
         {compliance.recommendations?.length > 0 && (
           <Card>
@@ -239,7 +242,7 @@ export default function ShariahCheck() {
                         <p className="text-xs text-muted-foreground">
                           {item.calculationMethod === 'full_purification'
                             ? '100% of dividends (non-compliant company)'
-                            : `${(item.interestRatio * 100).toFixed(1)}% interest-income share of dividends`}
+                            : `${(item.nonCompliantIncomeRatio * 100).toFixed(1)}% non-compliant income share of dividends`}
                         </p>
                       </div>
                       <span className="font-semibold text-red-400">{formatPKR(item.purificationAmount)}</span>
@@ -275,14 +278,24 @@ export default function ShariahCheck() {
           <Card>
             <CardContent className="p-6">
               <h3 className="font-semibold mb-3 flex items-center gap-2">
-                <CheckCircle size={18} className="text-emerald-400" /> Screening criteria
+                <CheckCircle size={18} className="text-emerald-400" /> KMI screening criteria
               </h3>
               <ul className="text-sm text-muted-foreground space-y-2">
-                <li>✓ No core business in prohibited sectors (conventional banking, insurance, alcohol, tobacco, gambling)</li>
-                <li>✓ Debt-to-equity below 33%</li>
-                <li>✓ Interest income below 5% of revenue</li>
-                <li>✓ Non-compliant income below 5%</li>
+                <li>✓ Core business is permissible (no conventional banking, insurance, alcohol, tobacco, gambling)</li>
+                <li>✓ Interest-bearing debt below 37% of total assets</li>
+                <li>✓ Non-compliant investments below 33% of total assets</li>
+                <li>✓ Non-compliant income below 5% of total revenue</li>
+                <li>✓ Illiquid assets at least 25% of total assets</li>
+                <li>✓ Share price at least equal to net liquid assets per share</li>
               </ul>
+              <a
+                href="https://www.psx.com.pk/psx/themes/psx/documents/BrochureKMI_Idx.pdf"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-block mt-3 text-xs text-primary hover:underline"
+              >
+                Source: PSX KMI index methodology
+              </a>
             </CardContent>
           </Card>
           <Card>
