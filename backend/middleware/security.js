@@ -6,7 +6,8 @@ export const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:517
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean)
-  .map((o) => (/^https?:\/\//.test(o) ? o : `https://${o}`));
+  // Render passes bare service names (hisaabai-web-x1y2); public address is <name>.onrender.com.
+  .map((o) => (/^https?:\/\//.test(o) ? o : `https://${o.includes('.') ? o : `${o}.onrender.com`}`));
 
 export const helmetMiddleware = helmet({
   contentSecurityPolicy: {

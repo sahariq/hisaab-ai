@@ -21,7 +21,8 @@ services:
     plan: free
     healthCheckPath: /health
     # Migrations and the demo seed are idempotent, so they run on every start.
-    dockerCommand: sh -c "npm run migrate && npm run seed && node server.js"
+    # Render runs dockerCommand without a shell, so the chain lives in an npm script.
+    dockerCommand: npm run start:deploy
     envVars:
       - key: NODE_ENV
         value: production
