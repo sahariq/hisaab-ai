@@ -1,5 +1,6 @@
 import { Server } from 'socket.io';
 import { verifyToken } from '../utils/jwt.js';
+import { ALLOWED_ORIGINS } from '../middleware/security.js';
 
 let io = null;
 
@@ -9,7 +10,7 @@ let io = null;
 export const initializeSocket = (httpServer) => {
   io = new Server(httpServer, {
     cors: {
-      origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+      origin: ALLOWED_ORIGINS,
       credentials: true,
       methods: ['GET', 'POST']
     },

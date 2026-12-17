@@ -1,7 +1,7 @@
 # HisaabAI
 
 **A Shariah-compliant portfolio tracker for the Pakistan Stock Exchange (PSX).**
-Track your holdings, screen each stock against KMI-30 style Islamic finance criteria, and work out how much dividend income has to be purified (donated) every year.
+Track your holdings, screen each stock against the six PSX KMI Shariah criteria, and work out how much dividend income has to be purified (donated) every year.
 
 [![CI](https://github.com/sahariq/hisaab-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/sahariq/hisaab-ai/actions/workflows/ci.yml)
 
@@ -12,7 +12,7 @@ Track your holdings, screen each stock against KMI-30 style Islamic finance crit
 Muslim investors on the PSX have to answer three questions that ordinary portfolio trackers don't:
 
 1. **Is this company permissible?** Its core business can't be conventional banking, insurance, alcohol, tobacco or gambling.
-2. **Are its finances compliant?** Debt, interest income and non-compliant income have to stay below set thresholds.
+2. **Are its finances compliant?** Debt, non-compliant investments and income, liquidity and net liquid assets have to pass the KMI index thresholds.
 3. **How much do I purify?** The impure share of every dividend has to be given to charity.
 
 HisaabAI answers all three from your real holdings and shows the result next to normal portfolio metrics.
@@ -22,7 +22,7 @@ HisaabAI answers all three from your real holdings and shows the result next to 
 | | |
 |---|---|
 | **Portfolio** | Add/remove PSX holdings, live P&L, sector allocation, CSV and PDF reports |
-| **Shariah screening** | Business screen (prohibited sectors and keywords, with an exemption for Islamic banks such as Meezan) plus financial ratio screen |
+| **Shariah screening** | All six PSX KMI screens with a per-criterion pass/fail breakdown; screen any ticker on demand |
 | **Purification** | Per-holding calculation: 100% of dividends from haram stocks, interest-income share for doubtful ones, a charity list and history |
 | **Market data** | KSE-100 and KMI-30 indices, top movers, sector performance |
 | **AI analyst** | Chat that answers from your own portfolio data. Uses OpenAI when `OPENAI_API_KEY` is set, otherwise rule-based answers (clearly labelled as demo mode) |
@@ -38,6 +38,25 @@ HisaabAI answers all three from your real holdings and shows the result next to 
     <td align="center"><img src="docs/screenshots/mobile.png" alt="Mobile layout" width="260" /></td>
   </tr>
 </table>
+
+## Shariah screening methodology
+
+Screening follows the six criteria of the [PSX KMI index](https://www.psx.com.pk/psx/themes/psx/documents/BrochureKMI_Idx.pdf). A stock is compliant only if it passes all of them:
+
+| # | Screen | Threshold |
+|---|---|---|
+| 1 | Core business | Permissible (no conventional banking, insurance, alcohol, tobacco, gambling; Islamic banks pass) |
+| 2 | Interest-bearing debt / total assets | < 37% |
+| 3 | Non-compliant investments / total assets | < 33% |
+| 4 | Non-compliant income / total revenue | < 5% |
+| 5 | Illiquid assets / total assets | ≥ 25% |
+| 6 | Market price per share | ≥ net liquid assets per share |
+
+The app maps results to three statuses. **Haram** means the business screen failed (sell, and purify any dividends in full). **Doubtful** means the business is permissible but a financial screen failed or data is missing (purify the non-compliant income share of dividends). **Halal** means every screen passed.
+
+The rules live in one pure function (`screenCompany` in `backend/utils/shariahEngine.js`) with unit tests at every threshold boundary. The demo data never stores a status: the seed runs each company through the engine, so what you see is always what the rules produce.
+
+<img src="docs/screenshots/kmi-screener.png" alt="Screening PSO against the six KMI tests" width="720" />
 
 ## Tech stack
 
@@ -90,6 +109,12 @@ npm run dev            # http://localhost:5173
 ```
 
 Click **Try the demo account** on the login page, or sign in with `demo@hisaabai.com` / `Demo@1234`.
+
+### Deploy your own
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sahariq/hisaab-ai)
+
+`render.yaml` provisions Postgres, Redis, the API (Docker) and the static frontend, and wires their URLs and secrets together. On the free plan the API sleeps when idle (the first request takes about a minute) and the free database expires after 30 days.
 API docs (Swagger UI) are at <http://localhost:5000/api/docs>.
 
 ### Running the API outside Docker
@@ -116,7 +141,7 @@ CI runs lint, the production build, unit tests and the integration suite against
 
 ## Engineering notes
 
-- **Screening is data-driven and tested.** `utils/shariahEngine.js` holds the rules. Keywords match whole words, so "riba" doesn't flag "Tribal Foods", and full Islamic banks are exempt from the banking exclusion.
+- **Screening is pure and tested.** The KMI rules are a side-effect-free function, tested at each threshold boundary (37% fails, 36.99% passes). Missing data is reported as missing rather than counted as a violation. Keywords match whole words, so "riba" doesn't flag "Tribal Foods".
 - **One status vocabulary.** The database stores `Halal | Doubtful | Haram` and the domain code uses uppercase. `utils/shariahStatus.js` converts at the boundary.
 - **Money arithmetic.** The pg driver is configured to return `NUMERIC` values as numbers, so totals are added rather than string-concatenated.
 - **Security.** Parameterized SQL everywhere (with a regression test for injection through query params), Joi validation, Helmet, rate limiting on credential endpoints, and no internal error details in responses. Export downloads use single-use Redis tokens bound to the requesting user.
@@ -125,7 +150,7 @@ CI runs lint, the production build, unit tests and the integration suite against
 ## Limitations and next steps
 
 - Plug in a licensed PSX market-data feed in place of the demo dataset.
-- Source screening ratios from published financial statements and align the thresholds exactly with the current KMI-30 methodology (e.g. interest-bearing debt to total assets, illiquid-asset ratio).
+- Source the screening ratios from published financial statements instead of the illustrative demo values.
 - Support multiple portfolios in the UI (the API already does).
 
 > HisaabAI is an educational project, not a fatwa or investment advice. Consult a qualified Shariah advisor before making investment decisions.

@@ -46,7 +46,8 @@ app.use(sanitizeAll);
 app.use(requestLogger);
 
 // ── Swagger UI ────────────────────────────────────────────────────────────────
-if (process.env.NODE_ENV !== 'production') {
+// Docs are on in development; set ENABLE_API_DOCS=true to expose them in production (e.g. the public demo).
+if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_API_DOCS === 'true') {
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(specs, { explorer: true }));
   logger.info('Swagger UI available at /api/docs');
 }

@@ -1,7 +1,7 @@
 // Central Axios client — all frontend API calls go through here.
 import axios from 'axios';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+import { API_URL as BASE_URL } from './config.js';
 
 const client = axios.create({
   baseURL: BASE_URL,

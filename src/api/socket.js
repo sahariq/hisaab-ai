@@ -1,7 +1,7 @@
 import { io } from 'socket.io-client';
 import { getToken } from './client.js';
 
-const WS_URL = import.meta.env.VITE_WS_URL || 'http://localhost:5000';
+import { WS_URL } from './config.js';
 
 let socket = null;
 

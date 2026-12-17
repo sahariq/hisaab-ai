@@ -1,9 +1,12 @@
 import helmet from 'helmet';
 import cors from 'cors';
 
-const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+// Comma-separated list. Bare hostnames (as injected by Render's fromService) get https://.
+export const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:5173')
   .split(',')
-  .map((o) => o.trim());
+  .map((o) => o.trim())
+  .filter(Boolean)
+  .map((o) => (/^https?:\/\//.test(o) ? o : `https://${o}`));
 
 export const helmetMiddleware = helmet({
   contentSecurityPolicy: {

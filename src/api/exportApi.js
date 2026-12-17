@@ -1,6 +1,6 @@
 import client, { getToken } from './client.js';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+import { API_URL as BASE_URL } from './config.js';
 
 // Exports are two-step: request a short-lived token, then download the file with it.
 const download = async (portfolioId, type) => {

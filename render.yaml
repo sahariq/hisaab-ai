@@ -1,0 +1,62 @@
+# One-click deploy of the full stack on Render (Blueprint).
+# Render dashboard -> New -> Blueprint -> pick this repo. Free plans: the API sleeps when idle
+# (first request takes ~1 min) and the free Postgres instance expires after 30 days.
+databases:
+  - name: hisaabai-db
+    databaseName: hisaabai
+    user: hisaabai
+    plan: free
+
+services:
+  - type: keyvalue
+    name: hisaabai-redis
+    plan: free
+    ipAllowList: [] # only reachable from services in this account
+
+  - type: web
+    name: hisaabai-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    # Migrations and the demo seed are idempotent, so they run on every start.
+    dockerCommand: sh -c "npm run migrate && npm run seed && node server.js"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ENABLE_API_DOCS
+        value: "true"
+      - key: DB_HOST
+        fromDatabase: { name: hisaabai-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: hisaabai-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: hisaabai-db, property: database }
+      - key: DB_USER
+        fromDatabase: { name: hisaabai-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: hisaabai-db, property: password }
+      - key: REDIS_HOST
+        fromService: { type: keyvalue, name: hisaabai-redis, property: host }
+      - key: REDIS_PORT
+        fromService: { type: keyvalue, name: hisaabai-redis, property: port }
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        fromService: { type: web, name: hisaabai-web, property: host }
+      - key: OPENAI_API_KEY
+        sync: false # optional; set in the dashboard for LLM answers
+
+  - type: web
+    name: hisaabai-web
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_HOST
+        fromService: { type: web, name: hisaabai-api, property: host }
