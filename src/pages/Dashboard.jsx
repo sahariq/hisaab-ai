@@ -15,10 +15,11 @@ import { getKMI30, getKSE100, getSectors, getTopMovers } from '@/api/market';
 import { calculate as calculatePurification } from '@/api/purification';
 import { formatPKR, formatPct, greeting, toNumber } from '@/lib/format';
 
+// Fixed status colors, independent of the brand palette.
 const STATUS_BADGE = {
-  Halal: { variant: 'default', label: 'Halal' },
-  Doubtful: { variant: 'secondary', label: 'Review' },
-  Haram: { variant: 'destructive', label: 'Haram' },
+  Halal: { className: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', label: 'Halal' },
+  Doubtful: { className: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30', label: 'Review' },
+  Haram: { className: 'bg-red-500/15 text-red-400 border-red-500/30', label: 'Haram' },
 };
 
 function IndexChip({ index }) {
@@ -44,7 +45,7 @@ function HoldingsRow({ holding }) {
   return (
     <div className="flex items-center justify-between gap-4 p-4 hover:bg-white/5 rounded-2xl transition-colors">
       <div className="flex items-center gap-4 min-w-0">
-        <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-primary/20 to-purple-500/20 flex items-center justify-center text-sm font-bold font-mono">
+        <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-primary/20 to-pink/20 flex items-center justify-center text-sm font-bold font-mono">
           {holding.symbol.slice(0, 2)}
         </div>
         <div className="min-w-0">
@@ -61,7 +62,7 @@ function HoldingsRow({ holding }) {
         </p>
       </div>
 
-      <Badge variant={badge.variant} className="font-medium shrink-0">
+      <Badge variant="outline" className={`font-medium shrink-0 ${badge.className}`}>
         <ShieldCheck size={14} className="mr-1" />
         {badge.label}
       </Badge>
@@ -77,7 +78,7 @@ function HalalRing({ percent }) {
         <circle cx="64" cy="64" r="56" stroke="rgba(255,255,255,0.08)" strokeWidth="14" fill="none" />
         <circle
           cx="64" cy="64" r="56"
-          stroke="#a855f7"
+          stroke="#E17564"
           strokeWidth="14"
           fill="none"
           strokeDasharray={circumference}
@@ -251,7 +252,7 @@ export default function Dashboard() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-3">
-                <Calculator className="text-pink-500" /> Purification {purification?.year}
+                <Calculator className="text-primary" /> Purification {purification?.year}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">

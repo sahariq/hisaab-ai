@@ -28,7 +28,7 @@ function ChatMessage({ message, isUser, onCopy }) {
 
   return (
     <div className={`flex gap-4 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
-      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${isUser ? 'bg-gradient-to-br from-primary to-pink' : 'bg-gradient-to-br from-purple-500 to-pink-500'}`}>
+      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${isUser ? 'bg-gradient-to-br from-primary to-pink' : 'bg-gradient-to-br from-crimson to-pink'}`}>
         {isUser ? <User size={18} className="text-white" /> : <Bot size={18} className="text-white" />}
       </div>
       <div className={`flex-1 max-w-2xl flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
@@ -149,7 +149,7 @@ export default function AIInsights() {
           ))}
           {isTyping && (
             <div className="flex gap-4">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center flex-shrink-0">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-crimson to-pink flex items-center justify-center flex-shrink-0">
                 <Bot size={18} className="text-white" />
               </div>
               <div className="bg-white/5 border border-transparent rounded-2xl px-5 py-3.5 rounded-tl-sm card-gradient-border hover-lift">

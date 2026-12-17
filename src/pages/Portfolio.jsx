@@ -19,7 +19,12 @@ import { getQuote } from '@/api/market';
 import { exportCsv, exportPdf } from '@/api/exportApi';
 import { formatPKR, formatPct, toNumber } from '@/lib/format';
 
-const STATUS_VARIANT = { Halal: 'default', Doubtful: 'secondary', Haram: 'destructive' };
+// Fixed status colors, independent of the brand palette.
+const STATUS_STYLE = {
+  Halal: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+  Doubtful: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
+  Haram: 'bg-red-500/15 text-red-400 border-red-500/30',
+};
 
 function StatCard({ title, value, subValue, change, trend, icon }) {
   return (
@@ -71,7 +76,7 @@ function HoldingsRow({ holding, onDelete, deleting }) {
       </td>
       <td className={`p-4 font-medium ${pnlPct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{formatPct(pnlPct)}</td>
       <td className="p-4">
-        <Badge variant={STATUS_VARIANT[holding.shariahStatus] || 'secondary'}>{holding.shariahStatus}</Badge>
+        <Badge variant="outline" className={STATUS_STYLE[holding.shariahStatus] || STATUS_STYLE.Doubtful}>{holding.shariahStatus}</Badge>
       </td>
       <td className="p-4">
         <Button
@@ -113,7 +118,7 @@ function AssetAllocation({ holdings }) {
             <circle cx="100" cy="100" r="85" stroke="rgba(255,255,255,0.08)" strokeWidth="22" fill="none" />
             <circle
               cx="100" cy="100" r="85"
-              stroke="#c084fc"
+              stroke="#E17564"
               strokeWidth="22"
               fill="none"
               strokeDasharray={`${(halalPercent / 100) * 534} 534`}
@@ -138,7 +143,7 @@ function AssetAllocation({ holdings }) {
             </div>
             <div className="h-2 bg-muted rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-primary via-purple-500 to-pink rounded-full"
+                className="h-full bg-gradient-to-r from-crimson via-pink to-primary rounded-full"
                 style={{ width: `${sector.percent}%` }}
               />
             </div>

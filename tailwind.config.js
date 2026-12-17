@@ -42,7 +42,8 @@ export default {
           foreground: "color-mix(in srgb, var(--card-foreground) calc(<alpha-value> * 100%), transparent)",
         },
         // HisaabAI custom colors
-        pink: "#FEADF0",
+        pink: "#BE3144",
+        crimson: "#872341",
         halal: "#4ADE80",
         doubtful: "#FACC15",
         haram: "#EF4444",
