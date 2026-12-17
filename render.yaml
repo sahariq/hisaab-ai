@@ -46,7 +46,11 @@ services:
       - key: CORS_ORIGIN
         fromService: { type: web, name: hisaabai-web, property: host }
       - key: OPENAI_API_KEY
-        sync: false # optional; set in the dashboard for LLM answers
+        sync: false # optional; set in the dashboard for LLM answers (e.g. a free Groq key)
+      - key: OPENAI_BASE_URL
+        sync: false # e.g. https://api.groq.com/openai/v1
+      - key: OPENAI_MODEL
+        sync: false # a model id offered by that provider
 
   - type: web
     name: hisaabai-web

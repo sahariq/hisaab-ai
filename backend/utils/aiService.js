@@ -700,18 +700,19 @@ export const generateOpenAIResponse = async (message, contextType, context, conv
       { role: 'user', content: message }
     ];
 
+    // Any OpenAI-compatible provider works (OpenAI, Groq, Gemini, OpenRouter...): set OPENAI_BASE_URL.
+    // Only widely supported parameters are sent so every provider accepts the request.
+    const baseUrl = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
     const response = await axios.post(
-      'https://api.openai.com/v1/chat/completions',
+      `${baseUrl}/chat/completions`,
       {
         model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
         messages,
         temperature: 0.7,
-        max_tokens: 800,
-        top_p: 0.9,
-        frequency_penalty: 0.2,
-        presence_penalty: 0.1
+        max_tokens: 800
       },
       {
+        timeout: 30_000,
         headers: {
           'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
           'Content-Type': 'application/json'
@@ -720,7 +721,7 @@ export const generateOpenAIResponse = async (message, contextType, context, conv
     );
 
     const aiMessage = response.data.choices[0].message.content;
-    const usage = response.data.usage;
+    const usage = response.data.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
 
     // Track token usage
     await trackTokenUsage(usage);
@@ -730,7 +731,8 @@ export const generateOpenAIResponse = async (message, contextType, context, conv
       message: aiMessage,
       contextType,
       context,
-      source: 'openai',
+      source: 'llm',
+      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
       usage: {
         promptTokens: usage.prompt_tokens,
         completionTokens: usage.completion_tokens,
@@ -739,8 +741,8 @@ export const generateOpenAIResponse = async (message, contextType, context, conv
       }
     };
   } catch (error) {
-    console.error('Error calling OpenAI API:', error);
-    // Fallback to simulated response
+    // Log the provider's reason (status + message) without dumping the request, which carries the key.
+    console.error('LLM request failed, using rule-based answer:', error.response?.status, error.response?.data?.error?.message || error.message);
     return generateSimulatedResponse(message, contextType, context, conversationHistory);
   }
 };

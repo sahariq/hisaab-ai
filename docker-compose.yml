@@ -48,6 +48,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-secret-change-me-0123456789}
       CORS_ORIGIN: http://localhost:5173
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
     ports:
       - "5000:5000"
     command: sh -c "npm run migrate && npm run seed && npm start"

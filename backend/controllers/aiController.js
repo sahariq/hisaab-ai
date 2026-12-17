@@ -44,6 +44,18 @@ export const chatWithAI = async (req, res) => {
       });
     }
 
+    // A conversation may only be continued by its owner; otherwise another user's history
+    // would be sent to the model and could be echoed back.
+    if (conversationId) {
+      const owned = await pool.query(
+        'SELECT 1 FROM ai_conversations WHERE id = $1 AND user_id = $2',
+        [conversationId, userId]
+      );
+      if (owned.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Conversation not found' });
+      }
+    }
+
     // Detect context type
     const contextType = detectContextType(message);
     let context = null;

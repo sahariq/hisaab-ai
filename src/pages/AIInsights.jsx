@@ -131,7 +131,7 @@ export default function AIInsights() {
               <p className="text-sm text-muted-foreground flex items-center gap-1.5">
                 <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
                 {source === 'simulated'
-                  ? 'Demo mode: rule-based answers from your real portfolio data (set OPENAI_API_KEY for LLM replies)'
+                  ? 'Demo mode: rule-based answers from your real portfolio data (add an LLM API key for AI replies)'
                   : 'Ready to assist'}
               </p>
             </div>

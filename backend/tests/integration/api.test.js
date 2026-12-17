@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
+import http from 'http';
 import app from '../../app.js';
 import pool from '../../config/database.js';
 import redis from '../../config/redis.js';
@@ -123,6 +124,62 @@ describe('AI analyst', () => {
       .expect(200);
     const total = Math.round(calc.body.data.totalPurification).toLocaleString('en-PK');
     expect(chat.body.data.message).toContain(`Rs ${total}`);
+  });
+
+  it('sends portfolio context to an OpenAI-compatible provider and returns its reply', async () => {
+    // Stand-in for Groq/OpenAI: records the request and answers in the chat-completions format.
+    let received;
+    const fake = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        received = { url: req.url, auth: req.headers.authorization, body: JSON.parse(body) };
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({
+          choices: [{ message: { role: 'assistant', content: 'LLM says: diversify.' } }],
+          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+        }));
+      });
+    });
+    await new Promise((r) => fake.listen(0, r));
+    Object.assign(process.env, {
+      OPENAI_API_KEY: 'test-key',
+      OPENAI_BASE_URL: `http://127.0.0.1:${fake.address().port}/v1/`,
+      OPENAI_MODEL: 'test-model',
+    });
+
+    try {
+      const res = await request(app)
+        .post('/api/ai/chat')
+        .set(auth())
+        .send({ message: 'Analyze my portfolio', portfolioId })
+        .expect(200);
+
+      expect(res.body.data).toMatchObject({ source: 'llm', message: 'LLM says: diversify.' });
+      expect(received.url).toBe('/v1/chat/completions');
+      expect(received.auth).toBe('Bearer test-key');
+      expect(received.body.model).toBe('test-model');
+      expect(received.body.messages[0].role).toBe('system');
+      expect(received.body.messages.at(-1)).toEqual({ role: 'user', content: 'Analyze my portfolio' });
+    } finally {
+      delete process.env.OPENAI_API_KEY;
+      delete process.env.OPENAI_BASE_URL;
+      delete process.env.OPENAI_MODEL;
+      await new Promise((r) => fake.close(r));
+    }
+  });
+
+  it("won't continue another user's conversation", async () => {
+    const first = await request(app).post('/api/ai/chat').set(auth()).send({ message: 'Market outlook' }).expect(200);
+    const other = await request(app)
+      .post('/api/auth/register')
+      .send({ email: `convo-${email}`, password: 'Passw0rdX', firstName: 'Other', lastName: 'User' });
+    await request(app)
+      .post('/api/ai/chat')
+      .set({ Authorization: `Bearer ${other.body.data.token}` })
+      .send({ message: 'What did we discuss?', conversationId: first.body.data.conversationId })
+      .expect(404);
+    await pool.query('DELETE FROM users WHERE email = $1', [`convo-${email}`]);
   });
 
   it("won't reveal another user's portfolio", async () => {
