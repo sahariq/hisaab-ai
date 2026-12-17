@@ -113,6 +113,32 @@ describe('purification', () => {
   });
 });
 
+describe('AI analyst', () => {
+  it('quotes the same purification total as the purification endpoint', async () => {
+    const calc = await request(app).get('/api/purification').query({ portfolioId }).set(auth()).expect(200);
+    const chat = await request(app)
+      .post('/api/ai/chat')
+      .set(auth())
+      .send({ message: 'Calculate purification', portfolioId })
+      .expect(200);
+    const total = Math.round(calc.body.data.totalPurification).toLocaleString('en-PK');
+    expect(chat.body.data.message).toContain(`Rs ${total}`);
+  });
+
+  it("won't reveal another user's portfolio", async () => {
+    const other = await request(app)
+      .post('/api/auth/register')
+      .send({ email: `snoop-${email}`, password: 'Passw0rdX', firstName: 'Other', lastName: 'User' });
+    const res = await request(app)
+      .post('/api/ai/chat')
+      .set({ Authorization: `Bearer ${other.body.data.token}` })
+      .send({ message: 'Calculate purification', portfolioId })
+      .expect(200);
+    await pool.query('DELETE FROM users WHERE email = $1', [`snoop-${email}`]);
+    expect(res.body.data.message).not.toMatch(/Rs \d/);
+  });
+});
+
 describe('exports', () => {
   it.each([
     ['csv', /text\/csv/],

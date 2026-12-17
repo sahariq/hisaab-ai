@@ -1,5 +1,6 @@
 import axios from 'axios';
 import pool from '../config/database.js';
+import { calculatePortfolioPurification, getCharityRecommendations } from './purificationCalculator.js';
 import { getFromCache, setInCache } from '../config/redis.js';
 import dotenv from 'dotenv';
 
@@ -502,33 +503,25 @@ export const getPortfolioComplianceContext = async (userId, portfolioId) => {
  */
 export const getPurificationContext = async (userId, portfolioId) => {
   try {
-    // Get portfolio purification records
-    const purificationResult = await pool.query(
-      `SELECT pr.id, pr.symbol, pr.impure_income, pr.purification_amount, pr.status
-       FROM purification_records pr
-       WHERE pr.portfolio_id = $1
-       ORDER BY pr.created_at DESC
-       LIMIT 10`,
-      [portfolioId]
+    // Only the owner may see a portfolio's purification figures.
+    const owned = await pool.query(
+      'SELECT id, name FROM portfolios WHERE id = $1 AND user_id = $2 AND is_deleted = false',
+      [portfolioId, userId]
     );
+    if (owned.rows.length === 0) return null;
 
-    const records = purificationResult.rows;
-
-    // Calculate totals
-    const totalPurification = records.reduce((sum, r) => sum + parseFloat(r.purification_amount || 0), 0);
-    const completedCount = records.filter(r => r.status === 'Completed').length;
+    // Same calculation the Shariah page uses, so chat and UI always agree.
+    const purification = await calculatePortfolioPurification(portfolioId);
+    const charities = await getCharityRecommendations();
 
     return {
       portfolioId,
-      totalPurificationNeeded: totalPurification,
-      recordsCount: records.length,
-      completedCount,
-      pendingCount: records.filter(r => r.status === 'Pending').length,
-      recentRecords: records.slice(0, 5).map(r => ({
-        symbol: r.symbol,
-        amount: r.purification_amount,
-        status: r.status
-      }))
+      portfolioName: owned.rows[0].name,
+      year: purification.year,
+      totalPurificationNeeded: purification.totalPurification,
+      breakdown: purification.breakdown.filter((b) => b.purificationAmount > 0),
+      isPurified: purification.isPurified,
+      charities: charities.map((c) => c.name)
     };
   } catch (error) {
     console.error('Error getting purification context:', error);
@@ -570,12 +563,16 @@ export const getMarketInsightContext = async () => {
     if (cached) return cached;
 
     // Get market data for top stocks
+    // market_data keeps one row per update; use each symbol's latest quote.
     const marketResult = await pool.query(`
-      SELECT md.symbol, md.price, md.change_percentage, md.volume, sc.sector, sc.status
-      FROM market_data md
-      JOIN shariah_checks sc ON md.symbol = sc.symbol
-      WHERE md.last_updated >= NOW() - INTERVAL '1 hour'
-      ORDER BY md.volume DESC
+      SELECT * FROM (
+        SELECT DISTINCT ON (md.symbol) md.symbol, md.price, md.change_percentage, md.volume, sc.sector, sc.status
+        FROM market_data md
+        JOIN shariah_checks sc ON md.symbol = sc.symbol
+        WHERE md.last_updated >= NOW() - INTERVAL '1 hour'
+        ORDER BY md.symbol, md.last_updated DESC
+      ) latest
+      ORDER BY volume DESC
       LIMIT 20
     `);
 
@@ -929,63 +926,64 @@ const generatePurificationResponse = (message, context) => {
     return "I couldn't calculate purification for your portfolio. Please try again.";
   }
 
-  const { totalPurificationNeeded, recordsCount, completedCount, pendingCount } = context;
+  const { year, totalPurificationNeeded, breakdown, isPurified, charities } = context;
+  const rs = (n) => `Rs ${Math.round(n).toLocaleString('en-PK')}`;
 
-  return `💰 **Purification Calculation**
+  if (totalPurificationNeeded <= 0) {
+    return `💰 **Purification ${year}**
 
-**Total Purification Needed:** PKR ${totalPurificationNeeded.toFixed(2)}
+No impure dividend income recorded this year, so nothing needs to be purified.`;
+  }
 
-**Status:**
-- ✅ Completed: ${completedCount} donations
-- ⏳ Pending: ${pendingCount} donations
-- 📊 Total Records: ${recordsCount}
+  const lines = breakdown.map((b) =>
+    b.calculationMethod === 'full_purification'
+      ? `- **${b.symbol}** (Haram): 100% of ${rs(b.dividendsReceived)} dividends = **${rs(b.purificationAmount)}**`
+      : `- **${b.symbol}** (Doubtful): ${(b.nonCompliantIncomeRatio * 100).toFixed(1)}% of ${rs(b.dividendsReceived)} dividends = **${rs(b.purificationAmount)}**`
+  );
 
-**Recommended Charities:**
-1. **Edhi Foundation** - Emergency Relief & Healthcare
-2. **Shaukat Khanum Memorial Cancer Hospital** - Medical Care
-3. **Akhuwat** - Microfinance & Education
-4. **Transparent Hands** - Healthcare & Education
-5. **Daraz Foundation** - Community Development
+  return `💰 **Purification ${year}**
 
-**How to Donate:**
-1. Calculate the exact purification amount
-2. Choose a trusted charity
-3. Make the donation
-4. Record the transaction in your portfolio
-5. Keep receipts for verification
+**Total to purify:** ${rs(totalPurificationNeeded)}${isPurified ? ' (a purification is already recorded this year)' : ''}
 
-Would you like help calculating the exact amount for a specific holding?`;
+**Breakdown:**
+${lines.join('\n')}
+
+**How it's calculated:** dividends from haram companies are purified in full; for doubtful companies, only the share matching their non-compliant income.
+
+**Suggested charities:** ${charities.join(', ')}
+
+Record the donation with its receipt on the Shariah Check page to keep a purification history.`;
 };
 
 /**
  * Generate market insight response
  */
 const generateMarketInsightResponse = (message, context) => {
-  return `📈 **Market Insights**
+  if (!context || context.totalStocksAnalyzed === 0) {
+    return "I don't have recent market data right now. Please try again in a few minutes.";
+  }
 
-**KSE-100 Index:** 78,452.50 (↑ 0.16%)
+  const fmt = (s) => `${s.symbol} (${s.change > 0 ? '+' : ''}${Number(s.change).toFixed(2)}%)${s.status ? ` · ${s.status}` : ''}`;
+  const list = (items) => (items.length ? items.map((s, i) => `${i + 1}. ${fmt(s)}`).join('\n') : '- none');
+  const sectors = context.sectorAnalysis
+    .map((s) => `- ${s.sector}: ${s.avgChange > 0 ? '+' : ''}${s.avgChange.toFixed(2)}% avg, ${s.halalRatio.toFixed(0)}% of listed names halal`)
+    .join('\n');
+  const opportunities = context.shariahOpportunities.map(fmt).join(', ') || 'none rising today';
+
+  return `📈 **Market Insights** (${context.totalStocksAnalyzed} stocks, sentiment: ${context.marketSentiment})
 
 **Top Gainers:**
-1. 📈 LUCK - Lucky Cement (+1.32%)
-2. 📈 PPL - Pakistan Petroleum (+1.45%)
-3. 📈 MARI - Mari Petroleum (+0.74%)
+${list(context.topGainers.slice(0, 3))}
 
 **Top Losers:**
-1. 📉 MCB - MCB Bank (-0.72%)
-2. 📉 ENGRO - Engro Corporation (-0.39%)
-3. 📉 FFC - Fauji Fertilizer (-0.25%)
+${list(context.topLosers.slice(0, 3))}
 
-**Market Trends:**
-- Energy sector showing strength
-- Banking sector under pressure
-- Cement sector stable
+**Sectors:**
+${sectors}
 
-**Shariah-Compliant Opportunities:**
-- Energy stocks remain attractive
-- Fertilizer sector performing well
-- Consider diversifying into cement sector
+**Halal stocks rising today:** ${opportunities}
 
-Would you like detailed analysis on any specific stock?`;
+This is market data, not investment advice.`;
 };
 
 /**
