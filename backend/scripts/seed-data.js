@@ -92,7 +92,30 @@ async function seed() {
         );
       }
     }
-    console.log('[seed] Companies and index history ready');
+    // Daily closing prices for every listed stock (one row per day in market_data), walked
+    // backwards from yesterday's close so charts and sparklines have a real series to draw.
+    const HISTORY_DAYS = 120;
+    for (const s of PSX_DEMO_STOCKS) {
+      const days = [];
+      const prices = [];
+      const changes = [];
+      let close = s.price - s.change; // yesterday's close
+      for (let daysAgo = 1; daysAgo <= HISTORY_DAYS; daysAgo++) {
+        const prevClose = close / (1 + (rand() - 0.48) * 0.03);
+        days.push(daysAgo);
+        prices.push(close.toFixed(2));
+        changes.push((((close - prevClose) / prevClose) * 100).toFixed(2));
+        close = prevClose;
+      }
+      await client.query(
+        `INSERT INTO market_data (symbol, price, change_percentage, volume, last_updated)
+         SELECT $1, p, c, $2, (CURRENT_DATE - d) + TIME '10:30'
+         FROM unnest($3::int[], $4::numeric[], $5::numeric[]) AS t(d, p, c)
+         ON CONFLICT (symbol, last_updated) DO NOTHING`,
+        [s.symbol, s.volume, days, prices, changes]
+      );
+    }
+    console.log('[seed] Companies, index history and daily prices ready');
 
     // ── Demo user ─────────────────────────────────────────────────────────────
     const passwordHash = await bcrypt.hash('Demo@1234', 12);

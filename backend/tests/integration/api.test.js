@@ -288,6 +288,44 @@ describe('market data', () => {
     expect(typeof res.body.data.value).toBe('number');
   });
 
+  it('returns index history oldest first, ending with the live value', async () => {
+    await pool.query(
+      `INSERT INTO index_history (index_name, date, value)
+       VALUES ('KMI-30', CURRENT_DATE - 3, 120000), ('KMI-30', CURRENT_DATE - 2, 120500)
+       ON CONFLICT (index_name, date) DO NOTHING`
+    );
+    const res = await request(app).get('/api/market/index-history/kmi30').query({ days: 30 }).set(auth()).expect(200);
+    const points = res.body.data.dataPoints;
+    expect(points.length).toBeGreaterThanOrEqual(3);
+    const times = points.map((p) => new Date(p.date).getTime());
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(points.at(-1).value).toBe(121340.75);
+
+    await request(app).get('/api/market/index-history/nasdaq').set(auth()).expect(404);
+  });
+
+  it('lists quotes with Shariah status and a daily sparkline', async () => {
+    await pool.query(`INSERT INTO companies (symbol, name, sector) VALUES ('OGDC', 'Oil & Gas Development Company', 'Energy') ON CONFLICT DO NOTHING`);
+    await pool.query(
+      `INSERT INTO market_data (symbol, price, change_percentage, volume, last_updated)
+       VALUES ('OGDC', 86.1, 0.5, 1000, (CURRENT_DATE - 2) + TIME '10:30'),
+              ('OGDC', 87.2, 1.2, 1000, (CURRENT_DATE - 1) + TIME '10:30')
+       ON CONFLICT (symbol, last_updated) DO NOTHING`
+    );
+    const res = await request(app).get('/api/market/quotes').set(auth()).expect(200);
+    const ogdc = res.body.data.find((q) => q.symbol === 'OGDC');
+    expect(ogdc).toMatchObject({ name: expect.any(String), price: 88.6, changePercent: expect.any(Number) });
+    expect(ogdc.sparkline.length).toBeGreaterThanOrEqual(2);
+    expect(ogdc.sparkline.every((v) => typeof v === 'number')).toBe(true);
+  });
+
+  it('returns at most one historical price per day, oldest first', async () => {
+    const res = await request(app).get('/api/market/historical/OGDC').query({ days: 10 }).set(auth()).expect(200);
+    const days = res.body.data.dataPoints.map((p) => new Date(p.date).toISOString().slice(0, 10));
+    expect(new Set(days).size).toBe(days.length);
+    expect(days).toEqual([...days].sort());
+  });
+
   it('returns 404, not 500, for a ticker with no price data', async () => {
     await request(app).get('/api/market/live/ZZZZ').set(auth()).expect(404);
   });

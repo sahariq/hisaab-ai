@@ -1,56 +1,34 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ShieldCheck, CheckCircle, AlertCircle, XCircle, Calculator, Search, ExternalLink,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent } from '@/components/ui/card';
+import { useSearchParams } from 'react-router-dom';
+import { CircleAlert, CircleCheck, ExternalLink, Search } from 'lucide-react';
 import { PageLoader, ErrorState } from '@/components/StateViews';
+import { SegmentedBar } from '@/components/charts';
+import StatusBadge from '@/components/StatusBadge';
 import StockScreener from '@/components/StockScreener';
 import { getPortfolios } from '@/api/portfolio';
 import { portfolioCompliance } from '@/api/shariah';
 import { calculate as calculatePurification, getCharities } from '@/api/purification';
 import { formatPKR, toNumber } from '@/lib/format';
+import { STATUS, statusKey } from '@/lib/status';
 
 // API returns HALAL | DOUBTFUL | HARAM; show it as Halal | Doubtful | Haram.
 const label = (status) => (status ? status.charAt(0) + status.slice(1).toLowerCase() : 'Unknown');
 
-const STATUS_STYLE = {
-  Halal: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
-  Doubtful: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
-  Haram: 'bg-red-500/20 text-red-400 border-red-500/30',
-};
+// Lighter steps of the status colours for the navy panel.
+const ON_DARK = { halal: '#3CCB8C', doubtful: '#F2B43D', haram: '#FF7380' };
 
-function HoldingCard({ holding }) {
-  const status = label(holding.shariahStatus);
-  return (
-    <div className="p-4 rounded-xl bg-white/5 border border-transparent hover:border-primary/50 transition-all card-gradient-border hover-lift">
-      <div className="flex items-start justify-between mb-3 gap-3">
-        <div className="min-w-0">
-          <p className="font-semibold text-lg font-mono">{holding.symbol}</p>
-          <p className="text-xs text-muted-foreground truncate">{holding.companyName}</p>
-        </div>
-        <span className={`px-3 py-1 rounded-lg text-xs font-medium border ${STATUS_STYLE[status] || ''}`}>{status}</span>
-      </div>
-      <div className="space-y-2 text-sm">
-        <div className="flex justify-between">
-          <span className="text-muted-foreground">Compliance score</span>
-          <span className="font-medium">{toNumber(holding.complianceScore).toFixed(0)}%</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-muted-foreground">Shares</span>
-          <span className="font-medium">{toNumber(holding.shares).toLocaleString()}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-muted-foreground">Value</span>
-          <span className="font-medium">{formatPKR(holding.currentValue)}</span>
-        </div>
-      </div>
-    </div>
-  );
-}
+const CRITERIA = [
+  'Core business is permissible: no conventional banking, insurance, alcohol, tobacco or gambling',
+  'Interest-bearing debt below 37% of total assets',
+  'Non-compliant investments below 33% of total assets',
+  'Non-compliant income below 5% of total revenue',
+  'Illiquid assets at least 25% of total assets',
+  'Share price at least equal to net liquid assets per share',
+];
 
 export default function ShariahCheck() {
+  const [params] = useSearchParams();
+  const symbolParam = (params.get('symbol') || '').toUpperCase();
   const [state, setState] = useState({ loading: true, error: null, compliance: null, purification: null, charities: [] });
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -101,220 +79,191 @@ export default function ShariahCheck() {
   if (!compliance) return <ErrorState message="Add holdings to your portfolio to see a compliance report." />;
 
   const score = compliance.overallCompliancePercentage;
-  const [scoreColor, barColor] =
-    score >= 90 ? ['text-emerald-400', 'bg-emerald-500'] : score >= 70 ? ['text-yellow-400', 'bg-yellow-500'] : ['text-red-400', 'bg-red-500'];
   const toPurify = (purification?.breakdown ?? []).filter((b) => b.purificationAmount > 0);
   const divest = compliance.nonCompliantHoldings.filter((h) => h.action === 'divest');
+  const counts = { halal: compliance.halalHoldings, doubtful: compliance.doubtfulHoldings, haram: compliance.haramHoldings };
+  const valueByStatus = { halal: 0, doubtful: 0, haram: 0 };
+  for (const h of holdings) valueByStatus[statusKey(label(h.shariahStatus))] += toNumber(h.currentValue);
+  const parts = ['halal', 'doubtful', 'haram'].map((key) => ({ key, label: STATUS[key].label, value: valueByStatus[key], color: ON_DARK[key] }));
 
   return (
-    <div className="h-full overflow-auto bg-gradient-to-b from-background to-card/20">
-      <div className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-primary to-pink flex items-center justify-center">
-            <ShieldCheck size={28} className="text-white" />
+    <div className="mx-auto max-w-[1500px] space-y-4 p-4 sm:p-6 lg:px-8">
+      <div className="grid gap-4 lg:grid-cols-12">
+        <section className="panel-dark flex flex-col p-5 sm:p-6 lg:col-span-5" aria-labelledby="compliance-title">
+          <h2 id="compliance-title" className="font-display text-lg font-medium">Portfolio compliance</h2>
+          <p className="mt-1 text-sm text-white/60">Share of portfolio value held in stocks that pass KMI screening</p>
+          <p className="figure mt-8 text-7xl font-medium leading-none">{score.toFixed(0)}<span className="text-4xl text-white/60">%</span></p>
+          <SegmentedBar className="mt-8" parts={parts} formatValue={formatPKR} label="Portfolio value by Shariah status" />
+          <ul className="mt-5 grid grid-cols-3 gap-3">
+            {parts.map((p) => {
+              const Icon = STATUS[p.key].icon;
+              return (
+                <li key={p.key}>
+                  <p className="flex items-center gap-1.5 text-sm text-white/70">
+                    <Icon size={14} style={{ color: p.color }} aria-hidden="true" /> {p.label}
+                  </p>
+                  <p className="figure mt-1 text-2xl font-medium">{counts[p.key]}</p>
+                  <p className="text-xs text-white/50">{formatPKR(p.value)}</p>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-auto pt-8">
+            <div className="flex items-center justify-between rounded-2xl bg-white/[0.07] px-4 py-3 text-sm">
+              <span className="text-white/70">Total value</span>
+              <span className="font-medium">{formatPKR(compliance.totalValue)}</span>
+            </div>
+            {divest.length > 0 && (
+              <p className="mt-3 text-sm text-[#FF7380]">
+                {divest.length} {divest.length === 1 ? 'holding fails' : 'holdings fail'} the business screen and should be sold.
+              </p>
+            )}
           </div>
-          <div>
-            <h1 className="text-3xl font-bold">Shariah Compliance Check</h1>
-            <p className="text-sm text-muted-foreground">Business and financial screening based on KMI-30 criteria</p>
-          </div>
+        </section>
+
+        <div className="lg:col-span-7">
+          <StockScreener key={symbolParam} initialSymbol={symbolParam} />
         </div>
+      </div>
 
-        {/* Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="lg:col-span-2">
-            <CardContent className="p-6">
-              <p className="text-sm text-muted-foreground mb-2">Portfolio compliance (by value)</p>
-              <div className="flex items-end gap-4">
-                <div>
-                  <p className={`text-5xl font-bold ${scoreColor}`}>{score.toFixed(0)}%</p>
-                  <p className="text-xs text-muted-foreground mt-1">of value in halal holdings</p>
-                </div>
-                <div className="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
-                  <div className={`h-full rounded-full ${barColor}`} style={{ width: `${score}%` }} />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+      {compliance.recommendations?.length > 0 && (
+        <section className="panel p-5 sm:p-6" aria-labelledby="recs-title">
+          <h2 id="recs-title" className="font-display text-lg font-medium">What to do next</h2>
+          <ul className="mt-4 space-y-2.5">
+            {compliance.recommendations.map((r) => (
+              <li key={r.message} className="flex items-start gap-2.5 text-sm">
+                <CircleAlert size={16} className={`mt-0.5 shrink-0 ${r.priority === 'critical' ? 'text-haram' : 'text-doubtful'}`} aria-hidden="true" />
+                {r.message}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-          <Card>
-            <CardContent className="p-6">
-              <p className="text-sm text-muted-foreground mb-4">Holdings status</p>
-              <div className="space-y-2">
-                {[
-                  ['Halal', compliance.halalHoldings, CheckCircle, 'text-emerald-400'],
-                  ['Doubtful', compliance.doubtfulHoldings, AlertCircle, 'text-yellow-400'],
-                  ['Haram', compliance.haramHoldings, XCircle, 'text-red-400'],
-                ].map(([name, count, Icon, color]) => (
-                  <div key={name} className="flex items-center justify-between">
-                    <span className="text-sm flex items-center gap-2"><Icon size={16} className={color} /> {name}</span>
-                    <span className="font-semibold">{count}</span>
-                  </div>
+      <div className="grid gap-4 xl:grid-cols-12">
+        <section className="panel min-w-0 xl:col-span-7" aria-labelledby="your-holdings-title">
+          <div className="flex flex-col gap-3 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+            <h2 id="your-holdings-title" className="font-display text-lg font-medium">Your holdings</h2>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="pill-group bg-muted" role="group" aria-label="Filter by status">
+                {['all', 'Halal', 'Doubtful', 'Haram'].map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    aria-pressed={filterStatus === status}
+                    onClick={() => setFilterStatus(status)}
+                    className={`pill ${filterStatus === status ? 'bg-frame text-white' : 'text-muted-foreground hover:text-foreground'}`}
+                  >
+                    {status === 'all' ? 'All' : status}
+                  </button>
                 ))}
               </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-6">
-              <p className="text-sm text-muted-foreground mb-2">Total portfolio value</p>
-              <p className="text-3xl font-bold">{formatPKR(compliance.totalValue)}</p>
-              {divest.length > 0 && (
-                <p className="text-xs text-red-400 mt-2">{divest.length} holding(s) to divest</p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        <StockScreener />
-
-        {/* Recommendations from the screening engine */}
-        {compliance.recommendations?.length > 0 && (
-          <Card>
-            <CardContent className="p-6 space-y-2">
-              <h2 className="font-semibold mb-2">Recommendations</h2>
-              {compliance.recommendations.map((r) => (
-                <p key={r.message} className="text-sm flex items-start gap-2">
-                  <AlertCircle size={16} className={r.priority === 'critical' ? 'text-red-400 mt-0.5' : 'text-yellow-400 mt-0.5'} />
-                  {r.message}
-                </p>
-              ))}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Holdings */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold">Your holdings</h2>
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1 relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search by symbol or name..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 bg-white/5 border-white/10 focus:border-primary rounded-xl"
-              />
-            </div>
-            <div className="flex gap-2 flex-wrap">
-              {['all', 'Halal', 'Doubtful', 'Haram'].map((status) => (
-                <Button
-                  key={status}
-                  variant={filterStatus === status ? 'default' : 'ghost'}
-                  size="sm"
-                  onClick={() => setFilterStatus(status)}
-                  className={filterStatus === status ? 'bg-primary' : 'hover:bg-white/10'}
-                >
-                  {status === 'all' ? 'All' : status}
-                </Button>
-              ))}
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredHoldings.map((holding) => <HoldingCard key={holding.id} holding={holding} />)}
-          </div>
-        </div>
-
-        {/* Purification */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-red-500/20 flex items-center justify-center border border-red-500/30">
-              <Calculator size={20} className="text-red-400" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold">Purification {purification?.year}</h2>
-              <p className="text-sm text-muted-foreground">Impure share of dividends received, to be given to charity</p>
-            </div>
-          </div>
-
-          <Card>
-            <CardContent className="p-6 space-y-6">
-              <div>
-                <p className="text-sm text-muted-foreground mb-1">Total amount due</p>
-                <p className="text-4xl font-bold text-red-400">{formatPKR(purification?.totalPurification)}</p>
+              <div className="relative">
+                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <input
+                  placeholder="Search holdings"
+                  aria-label="Search holdings"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="h-9 w-full rounded-full bg-muted pl-9 pr-4 text-sm placeholder:text-muted-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-ring/40 sm:w-48"
+                />
               </div>
-
-              {toPurify.length > 0 ? (
-                <div className="space-y-2">
-                  {toPurify.map((item) => (
-                    <div key={item.holdingId} className="flex items-center justify-between p-3 rounded-lg bg-white/5">
-                      <div>
-                        <p className="font-medium font-mono">{item.symbol}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.calculationMethod === 'full_purification'
-                            ? '100% of dividends (non-compliant company)'
-                            : `${(item.nonCompliantIncomeRatio * 100).toFixed(1)}% non-compliant income share of dividends`}
-                        </p>
-                      </div>
-                      <span className="font-semibold text-red-400">{formatPKR(item.purificationAmount)}</span>
-                    </div>
-                  ))}
+            </div>
+          </div>
+          <ul className="divide-y divide-border border-t border-border">
+            {filteredHoldings.map((h) => (
+              <li key={h.id} className="flex items-center gap-3 px-5 py-3 sm:px-6">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-frame text-[11px] font-semibold text-white">{h.symbol.slice(0, 2)}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{h.symbol}</p>
+                  <p className="truncate text-xs text-muted-foreground">{h.companyName}</p>
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No impure dividend income recorded this year.
-                </p>
-              )}
-
-              {charities.length > 0 && (
-                <div className="p-4 rounded-lg bg-white/5">
-                  <p className="text-sm font-medium mb-2">Suggested charities</p>
-                  <ul className="text-sm text-muted-foreground space-y-1">
-                    {charities.map((c) => (
-                      <li key={c.id}>
-                        <a href={c.website} target="_blank" rel="noreferrer" className="hover:text-primary inline-flex items-center gap-1">
-                          {c.name} <ExternalLink size={12} />
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
+                <div className="hidden text-right text-xs text-muted-foreground sm:block">
+                  <p>Score {toNumber(h.complianceScore).toFixed(0)}%</p>
+                  <p>{toNumber(h.shares).toLocaleString()} shares</p>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                <p className="w-24 text-right text-sm font-medium">{formatPKR(h.currentValue)}</p>
+                <StatusBadge status={label(h.shariahStatus)} className="w-[5.5rem] justify-center" />
+              </li>
+            ))}
+            {filteredHoldings.length === 0 && (
+              <li className="px-6 py-10 text-center text-sm text-muted-foreground">No holdings match this filter.</li>
+            )}
+          </ul>
+        </section>
 
-        {/* Methodology */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card>
-            <CardContent className="p-6">
-              <h3 className="font-semibold mb-3 flex items-center gap-2">
-                <CheckCircle size={18} className="text-emerald-400" /> KMI screening criteria
-              </h3>
-              <ul className="text-sm text-muted-foreground space-y-2">
-                <li>✓ Core business is permissible (no conventional banking, insurance, alcohol, tobacco, gambling)</li>
-                <li>✓ Interest-bearing debt below 37% of total assets</li>
-                <li>✓ Non-compliant investments below 33% of total assets</li>
-                <li>✓ Non-compliant income below 5% of total revenue</li>
-                <li>✓ Illiquid assets at least 25% of total assets</li>
-                <li>✓ Share price at least equal to net liquid assets per share</li>
-              </ul>
-              <a
-                href="https://www.psx.com.pk/psx/themes/psx/documents/BrochureKMI_Idx.pdf"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-block mt-3 text-xs text-primary hover:underline"
-              >
-                Source: PSX KMI index methodology
-              </a>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6">
-              <h3 className="font-semibold mb-3 flex items-center gap-2">
-                <AlertCircle size={18} className="text-yellow-400" /> How purification works
-              </h3>
-              <ul className="text-sm text-muted-foreground space-y-2">
-                <li>• Doubtful holdings: donate the interest-income share of each dividend</li>
-                <li>• Haram holdings: donate all dividends received and divest the position</li>
-                <li>• Record each donation with its receipt to keep a purification history</li>
-              </ul>
-            </CardContent>
-          </Card>
-        </div>
+        <section className="panel p-5 sm:p-6 xl:col-span-5" aria-labelledby="purify-title">
+          <h2 id="purify-title" className="font-display text-lg font-medium">Purification for {purification?.year}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">The impure share of dividends you received, to give to charity</p>
+          <p className="figure mt-6 text-5xl font-medium">{formatPKR(purification?.totalPurification)}</p>
 
-        <p className="text-xs text-muted-foreground text-center">
-          Educational tool, not a fatwa. Ratios come from the app&apos;s screening data; consult a qualified Shariah advisor for investment decisions.
-        </p>
+          {toPurify.length > 0 ? (
+            <ul className="mt-6 divide-y divide-border rounded-2xl border border-border">
+              {toPurify.map((item) => (
+                <li key={item.holdingId} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{item.symbol}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.calculationMethod === 'full_purification'
+                        ? 'All dividends (company fails the business screen)'
+                        : `${(item.nonCompliantIncomeRatio * 100).toFixed(1)}% of dividends, its non-compliant income share`}
+                    </p>
+                  </div>
+                  <span className="text-sm font-medium">{formatPKR(item.purificationAmount)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-6 text-sm text-muted-foreground">No impure dividend income recorded this year.</p>
+          )}
+
+          {charities.length > 0 && (
+            <div className="mt-6">
+              <h3 className="text-sm font-medium">Where to give</h3>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {charities.map((c) => (
+                  <li key={c.id}>
+                    <a href={c.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted">
+                      {c.name} <ExternalLink size={11} aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="panel p-5 sm:p-6" aria-labelledby="criteria-title">
+          <h2 id="criteria-title" className="font-display text-lg font-medium">KMI screening criteria</h2>
+          <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
+            {CRITERIA.map((c) => (
+              <li key={c} className="flex gap-2.5">
+                <CircleCheck size={16} className="mt-0.5 shrink-0 text-halal" aria-hidden="true" /> {c}
+              </li>
+            ))}
+          </ul>
+          <a
+            href="https://www.psx.com.pk/psx/themes/psx/documents/BrochureKMI_Idx.pdf"
+            target="_blank"
+            rel="noreferrer"
+            className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-crimson hover:underline"
+          >
+            PSX KMI index methodology <ExternalLink size={11} aria-hidden="true" />
+          </a>
+        </section>
+        <section className="panel p-5 sm:p-6" aria-labelledby="how-title">
+          <h2 id="how-title" className="font-display text-lg font-medium">How purification works</h2>
+          <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
+            <li><span className="font-medium text-doubtful">Doubtful holdings:</span> donate the non-compliant income share of each dividend.</li>
+            <li><span className="font-medium text-haram">Haram holdings:</span> donate every dividend received and sell the position.</li>
+            <li><span className="font-medium text-foreground">Keep receipts:</span> record each donation to build a purification history.</li>
+          </ul>
+          <p className="mt-6 text-xs text-muted-foreground">
+            Educational tool, not a fatwa. Ratios come from the app&apos;s screening data; consult a qualified Shariah advisor before investing.
+          </p>
+        </section>
       </div>
     </div>
   );

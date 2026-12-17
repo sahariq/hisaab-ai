@@ -1,66 +1,63 @@
 import { useState, useRef, useEffect } from 'react';
-import { 
-  Brain, Send, Copy, Check, User, Bot, Zap, TrendingUp, Shield, Calculator
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { ArrowUp, ChartCandlestick, Check, Copy, HandCoins, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
 import { chat } from '@/api/ai';
+
+const GREETING =
+  "Assalamualaikum. I'm HisaabAI's analyst. Ask me about your holdings, whether a PSX stock passes KMI screening, today's market, or how much dividend income you need to purify. I answer from your portfolio data.";
 
 // Render **bold** spans from the analyst's markdown-style replies.
 function RichText({ text }) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith('**') && part.endsWith('**')
-      ? <strong key={i}>{part.slice(2, -2)}</strong>
+      ? <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong>
       : <span key={i}>{part}</span>
   );
 }
 
-// Chat Message Component
-function ChatMessage({ message, isUser, onCopy }) {
+function AnalystMark() {
+  return (
+    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-crimson text-white">
+      <Sparkles size={15} aria-hidden="true" />
+    </span>
+  );
+}
+
+function ChatMessage({ message, isUser }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(message);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-    onCopy?.();
   };
 
-  return (
-    <div className={`flex gap-4 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
-      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${isUser ? 'bg-gradient-to-br from-primary to-pink' : 'bg-gradient-to-br from-crimson to-pink'}`}>
-        {isUser ? <User size={18} className="text-white" /> : <Bot size={18} className="text-white" />}
+  if (isUser) {
+    return (
+      <div className="flex justify-end">
+        <p className="max-w-[80%] rounded-3xl rounded-br-lg bg-frame px-5 py-3 text-sm leading-relaxed text-white whitespace-pre-wrap">{message}</p>
       </div>
-      <div className={`flex-1 max-w-2xl flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
-        <div className={`inline-block rounded-2xl px-5 py-3.5 ${isUser ? 'bg-gradient-to-r from-primary to-pink text-white rounded-tr-sm' : 'bg-white/5 border border-transparent rounded-tl-sm card-gradient-border hover-lift'}`}>
-          <p className="leading-relaxed text-sm whitespace-pre-wrap"><RichText text={message} /></p>
-        </div>
-        <div className="flex gap-2 mt-2 opacity-0 hover:opacity-100 transition-opacity">
-          <button onClick={handleCopy} className="text-muted-foreground hover:text-primary transition-colors">
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-          </button>
-        </div>
+    );
+  }
+
+  return (
+    <div className="group flex gap-3">
+      <AnalystMark />
+      <div className="min-w-0 max-w-[85%]">
+        <p className="rounded-3xl rounded-tl-lg bg-muted px-5 py-3.5 text-sm leading-relaxed whitespace-pre-wrap"><RichText text={message} /></p>
+        <button
+          onClick={handleCopy}
+          className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+        >
+          {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copied' : 'Copy'}
+        </button>
       </div>
     </div>
   );
 }
 
-// Quick Action Button
-function QuickAction({ icon: Icon, label, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-transparent hover:bg-white/10 transition-all group text-sm card-gradient-border hover-lift"
-    >
-      <Icon size={16} className="text-primary group-hover:text-pink transition-colors flex-shrink-0" />
-      <span className="text-xs font-medium whitespace-nowrap">{label}</span>
-    </button>
-  );
-}
-
 export default function AIInsights() {
   const [messages, setMessages] = useState([
-    { id: 1, type: 'ai', content: "Assalamualaikum! 👋 I'm HisaabAI's investment analyst. I can help you with:\n\n📊 Stock Analysis & Recommendations\n🛡️ Shariah Compliance Checks\n💰 Portfolio Performance Insights\n📈 Market Trends & Sector Outlook\n🧮 Purification Calculations\n\nWhat would you like to know?" }
+    { id: 1, type: 'ai', content: GREETING }
   ]);
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -106,10 +103,10 @@ export default function AIInsights() {
   const handleSendMessage = () => sendMessage(inputMessage);
 
   const quickActions = [
-    { icon: TrendingUp, label: "Analyze Portfolio", query: "Analyze my portfolio" },
-    { icon: Shield, label: "Shariah Check", query: "Check portfolio compliance" },
-    { icon: Zap, label: "Market Outlook", query: "Market outlook" },
-    { icon: Calculator, label: "Purification", query: "Calculate purification" },
+    { icon: TrendingUp, label: 'Review my portfolio', query: 'Analyze my portfolio' },
+    { icon: ShieldCheck, label: 'Which holdings fail screening?', query: 'Check portfolio compliance' },
+    { icon: ChartCandlestick, label: 'How is the market today?', query: 'Market outlook' },
+    { icon: HandCoins, label: 'How much do I purify?', query: 'Calculate purification' },
   ];
 
   const handleQuickAction = (query) => sendMessage(query);
@@ -117,99 +114,81 @@ export default function AIInsights() {
   const isEmptyChat = messages.length === 1;
 
   return (
-    <div className="h-full overflow-auto bg-gradient-to-b from-background to-card/20">
-      <div className="max-w-4xl mx-auto p-4 sm:p-6 lg:p-8 h-full flex flex-col">
-        
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-pink flex items-center justify-center">
-              <Brain size={24} className="text-white" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold">HisaabAI Analyst</h1>
-              <p className="text-sm text-muted-foreground flex items-center gap-1.5">
-                <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
-                {source === 'simulated'
-                  ? 'Demo mode: rule-based answers from your real portfolio data (add an LLM API key for AI replies)'
-                  : 'Ready to assist'}
-              </p>
-            </div>
-          </div>
+    <div className="mx-auto flex h-full max-w-3xl flex-col px-4 pt-6 sm:px-6">
+      <div className="flex items-center gap-3">
+        <AnalystMark />
+        <div>
+          <h2 className="font-display text-lg font-medium leading-tight">HisaabAI analyst</h2>
+          <p className="text-xs text-muted-foreground">
+            {source === 'simulated'
+              ? 'Demo mode: rule-based answers from your portfolio data. Add an LLM API key for AI replies.'
+              : 'Answers use your portfolio and the KMI screening data'}
+          </p>
         </div>
+      </div>
 
-        {/* Messages Area */}
-        <div className="flex-1 overflow-y-auto mb-6 space-y-6 pr-2">
-          {messages.map((msg) => (
-            <ChatMessage 
-              key={msg.id} 
-              message={msg.content} 
-              isUser={msg.type === 'user'}
-            />
-          ))}
-          {isTyping && (
-            <div className="flex gap-4">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-crimson to-pink flex items-center justify-center flex-shrink-0">
-                <Bot size={18} className="text-white" />
-              </div>
-              <div className="bg-white/5 border border-transparent rounded-2xl px-5 py-3.5 rounded-tl-sm card-gradient-border hover-lift">
-                <div className="flex gap-1.5">
-                  <div className="w-2 h-2 bg-white/50 rounded-full animate-bounce"></div>
-                  <div className="w-2 h-2 bg-white/50 rounded-full animate-bounce delay-150"></div>
-                  <div className="w-2 h-2 bg-white/50 rounded-full animate-bounce delay-300"></div>
-                </div>
-              </div>
-            </div>
-          )}
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Quick Actions - Show only on empty chat */}
-        {isEmptyChat && (
-          <div className="mb-6">
-            <p className="text-xs text-muted-foreground mb-2 font-medium">Quick Actions</p>
-            <div className="flex flex-wrap gap-2">
-              {quickActions.map((action, idx) => (
-                <QuickAction
-                  key={idx}
-                  icon={action.icon}
-                  label={action.label}
-                  onClick={() => handleQuickAction(action.query)}
-                />
-              ))}
+      <div className="mt-6 flex-1 space-y-5 overflow-y-auto pb-4" aria-live="polite">
+        {messages.map((msg) => (
+          <ChatMessage key={msg.id} message={msg.content} isUser={msg.type === 'user'} />
+        ))}
+        {isTyping && (
+          <div className="flex gap-3" aria-label="Analyst is typing">
+            <AnalystMark />
+            <div className="flex gap-1.5 rounded-3xl rounded-tl-lg bg-muted px-5 py-4">
+              <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/60" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:150ms]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:300ms]" />
             </div>
           </div>
         )}
+        <div ref={messagesEndRef} />
+      </div>
 
-        {/* Input Area */}
-        <div className="space-y-3">
-          <div className="flex gap-3">
-            <Textarea
-              ref={inputRef}
-              value={inputMessage}
-              onChange={(e) => setInputMessage(e.target.value)}
-              placeholder="Ask about stocks, portfolio, Shariah compliance..."
-              maxLength={1000}
-              className="resize-none min-h-[56px] max-h-32 bg-white/5 border border-white/10 focus:border-primary rounded-xl text-sm"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendMessage();
-                }
-              }}
-            />
-            <Button
-              onClick={handleSendMessage}
-              disabled={!inputMessage.trim() || isTyping}
-              className="h-[56px] px-8 bg-gradient-to-r from-primary to-pink hover:opacity-90 rounded-xl shadow-lg shadow-primary/20 flex-shrink-0"
+      {isEmptyChat && (
+        <div className="mb-3 grid gap-2 sm:grid-cols-2">
+          {quickActions.map((action) => (
+            <button
+              key={action.label}
+              onClick={() => handleQuickAction(action.query)}
+              className="flex items-center gap-2.5 rounded-2xl border border-border px-4 py-3 text-left text-sm hover:bg-muted"
             >
-              <Send size={18} />
-            </Button>
-          </div>
-          <p className="text-center text-[10px] text-muted-foreground">
-            AI may provide inaccurate information • Always verify important decisions
-          </p>
+              <action.icon size={16} className="shrink-0 text-crimson" aria-hidden="true" />
+              {action.label}
+            </button>
+          ))}
         </div>
+      )}
+
+      <div className="pb-4">
+        <div className="flex items-end gap-2 rounded-[28px] border border-border bg-background p-2 focus-within:ring-2 focus-within:ring-ring/30">
+          <textarea
+            ref={inputRef}
+            value={inputMessage}
+            onChange={(e) => setInputMessage(e.target.value)}
+            placeholder="Ask about a stock, your portfolio or purification"
+            aria-label="Message the analyst"
+            maxLength={1000}
+            rows={1}
+            className="max-h-32 min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSendMessage();
+              }
+            }}
+          />
+          <button
+            onClick={handleSendMessage}
+            disabled={!inputMessage.trim() || isTyping}
+            aria-label="Send message"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-frame text-white transition-opacity disabled:opacity-30"
+          >
+            <ArrowUp size={18} />
+          </button>
+        </div>
+        <p className="mt-2 text-center text-[11px] text-muted-foreground">
+          The analyst can be wrong. Check important decisions with a qualified advisor.
+        </p>
       </div>
     </div>
   );

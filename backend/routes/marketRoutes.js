@@ -14,7 +14,9 @@ import {
   getSectorSummary,
   getHistoricalStockData,
   refreshMarketData,
-  getAllMarketData
+  getAllMarketData,
+  getIndexHistory,
+  getMarketQuotes
 } from '../controllers/marketController.js';
 
 const router = express.Router();
@@ -64,6 +66,20 @@ router.get('/sectors', getSectorSummary);
  * @access  Private
  */
 router.get('/historical/:symbol', getHistoricalStockData);
+
+/**
+ * @route   GET /api/market/index-history/:index
+ * @desc    Daily closes for kse100 or kmi30 (?days=7..365)
+ * @access  Private
+ */
+router.get('/index-history/:index', getIndexHistory);
+
+/**
+ * @route   GET /api/market/quotes
+ * @desc    All listed stocks with live quote, Shariah status and 30-day sparkline
+ * @access  Private
+ */
+router.get('/quotes', getMarketQuotes);
 
 /**
  * @route   GET /api/market/all

@@ -24,11 +24,15 @@ HisaabAI answers all three from your real holdings and shows the result next to 
 | **Portfolio** | Add/remove PSX holdings, live P&L, sector allocation, CSV and PDF reports |
 | **Shariah screening** | All six PSX KMI screens with a per-criterion pass/fail breakdown; screen any ticker on demand |
 | **Purification** | Per-holding calculation: 100% of dividends from haram stocks, interest-income share for doubtful ones, a charity list and history |
-| **Market data** | KSE-100 and KMI-30 indices, top movers, sector performance |
+| **Market data** | Markets table with every PSX stock, its KMI status and a 30-day sparkline; KMI-30 index chart (1M to 1Y); live ticker tape; top movers and sector performance |
 | **AI analyst** | Chat grounded in your own portfolio data. Works with any OpenAI-compatible LLM (OpenAI, or free tiers such as Groq) via `OPENAI_API_KEY` + `OPENAI_BASE_URL`; without a key it gives rule-based answers, clearly labelled as demo mode |
 | **Real-time** | Socket.io channels for price, portfolio and compliance alerts; cron jobs for price refresh, weekly re-screening and quarterly purification reminders |
 
 <table>
+  <tr>
+    <td><img src="docs/screenshots/markets.png" alt="Markets: every PSX stock with its KMI screening result" /></td>
+    <td><img src="docs/screenshots/login.png" alt="Sign in" /></td>
+  </tr>
   <tr>
     <td><img src="docs/screenshots/shariah-check.png" alt="Shariah compliance check" /></td>
     <td><img src="docs/screenshots/portfolio.png" alt="Portfolio" /></td>

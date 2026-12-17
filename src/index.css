@@ -1,51 +1,57 @@
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * HisaabAI design tokens.
+ * A navy frame holds a white working canvas (layout borrowed from fintech dashboards);
+ * crimson/wine/coral are the brand, green/red only ever mean gain/loss,
+ * and the three Shariah statuses have their own fixed colours.
+ */
 @layer base {
   :root {
-    --radius: 1.75rem;
-    --radius-sm: 1rem;
-    --radius-md: 1.25rem;
-    --radius-lg: 1.5rem;
-    
-    /* Core Colors */
-    --background: #09122C;
-    --foreground: #F5F5F5;
-    --card: #101C3D;
-    --card-foreground: #F5F5F5;
-    
+    --radius: 1rem;
+
+    /* Frame & canvas */
+    --frame: #09122C;
+    --frame-raised: #15204A;
+    --background: #FFFFFF;
+    --foreground: #0B1330;
+    --card: #FFFFFF;
+    --card-foreground: #0B1330;
+    --popover: #FFFFFF;
+    --popover-foreground: #0B1330;
+
+    /* Ink buttons, surfaces */
+    --primary: #09122C;
+    --primary-foreground: #FFFFFF;
+    --secondary: #F1F2F6;
+    --secondary-foreground: #0B1330;
+    --muted: #F1F2F6;
+    --muted-foreground: #5F667D;
+    --accent: #F1F2F6;
+    --accent-foreground: #0B1330;
+    --destructive: #C8283A;
+    --destructive-foreground: #FFFFFF;
+    --border: #E5E7EE;
+    --input: #E5E7EE;
+    --ring: #BE3144;
+
     /* Brand */
-    --primary: #E17564;
-    --primary-foreground: #09122C;
-    --secondary: #1A2750;
-    --secondary-foreground: #F5F5F5;
-    --destructive: #EF4444;
-    --destructive-foreground: #F5F5F5;
-    --popover: #101C3D;
-    --popover-foreground: #F5F5F5;
-    --ring: #E17564;
-    --accent: #BE3144;
-    --accent-foreground: #F5F5F5;
-    
-    /* Status */
-    --halal: #4ADE80;
-    --doubtful: #FACC15;
-    --haram: #EF4444;
-    
-    /* Neutral */
-    --muted: #1A2750;
-    --muted-foreground: #9AA3BD;
-    --border: rgba(225, 117, 100, 0.25);
-    --input: rgba(255, 255, 255, 0.06);
-    
-    /* Gradients */
-    --gradient-primary: linear-gradient(135deg, #BE3144 0%, #E17564 100%);
-    --gradient-glow: radial-gradient(circle at 30% 20%, rgba(225, 117, 100,0.12), transparent 60%),
-                     radial-gradient(circle at 80% 10%, rgba(190, 49, 68,0.08), transparent 70%);
-    --gradient-border: linear-gradient(135deg, #BE3144 0%, #E17564 100%);
+    --crimson: #BE3144;
+    --wine: #872341;
+    --coral: #E17564;
+
+    /* Market polarity */
+    --gain: #06845A;
+    --loss: #D0313E;
+
+    /* Shariah status */
+    --halal: #06845A;
+    --doubtful: #A86400;
+    --haram: #C8283A;
   }
 
   * {
@@ -53,175 +59,118 @@
   }
 
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
-    background-color: var(--background);
-    background-image: var(--gradient-glow);
-    background-attachment: fixed;
+    background-color: var(--frame);
     color: var(--foreground);
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-    font-feature-settings: "ss01", "cv11";
+    font-family: 'Geist', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3 {
+    font-family: 'Outfit', system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
 @layer components {
-  /* Glass Cards */
-  .glass-card {
-    background: rgba(16, 28, 61, 0.75);
-    backdrop-filter: blur(20px);
-    border: 1px solid;
-    border-image: linear-gradient(135deg, rgba(225, 117, 100,0.35), rgba(190, 49, 68,0.35)) 1;
-    border-radius: var(--radius-lg);
+  /* Large figures: Outfit, proportional figures look better at display size. */
+  .figure {
+    font-family: 'Outfit', system-ui, sans-serif;
+    font-variant-numeric: normal;
+    letter-spacing: -0.02em;
   }
 
-  .glass-hero {
-    background: rgba(16, 28, 61, 0.85);
-    backdrop-filter: blur(24px);
-    border: 1px solid;
-    border-image: linear-gradient(135deg, rgba(225, 117, 100,0.6), rgba(190, 49, 68,0.6)) 1;
-    border-radius: var(--radius);
+  .panel {
+    @apply rounded-3xl border border-border bg-card;
   }
 
-  /* Gradient Border */
-  .gradient-border {
-    position: relative;
-    background: rgba(16, 28, 61, 0.85);
-    backdrop-filter: blur(24px);
-    border-radius: var(--radius);
+  .panel-dark {
+    @apply rounded-3xl bg-frame text-white;
   }
 
-  .gradient-border::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: var(--gradient-primary);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
+  .pill-group {
+    @apply inline-flex items-center gap-0.5 rounded-full p-1;
   }
 
-  /* Card with Gradient Border */
-  .card-gradient-border {
-    position: relative;
-    background: rgba(16, 28, 61, 0.75);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-  }
-
-  .card-gradient-border::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(135deg, #BE3144 0%, #E17564 100%);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-
-  /* Gradient Text */
-  .gradient-text {
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
-  /* Badges */
-  .badge-halal {
-    background-color: rgba(74, 222, 128, 0.12);
-    color: var(--halal);
-    border: 1px solid rgba(74, 222, 128, 0.3);
-  }
-
-  .badge-doubtful {
-    background-color: rgba(250, 204, 21, 0.12);
-    color: var(--doubtful);
-    border: 1px solid rgba(250, 204, 21, 0.3);
-  }
-
-  /* Hover Lift */
-  .hover-lift {
-    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  
-  .hover-lift:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 20px 40px -10px rgb(255 99 112 / 0.3),
-                0 0 20px -5px rgb(254 173 240 / 0.2);
+  .pill {
+    @apply rounded-full px-3 py-1.5 text-xs font-medium transition-colors;
   }
 }
 
 @layer utilities {
-  .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-variant-numeric: tabular-nums;
+  /* Ticker tape: a seamless loop of two copies of the same row. */
+  .ticker-track {
+    animation: ticker 60s linear infinite;
   }
 
-  .pulse-dot {
-    animation: pulse 2s infinite;
+  .ticker:hover .ticker-track {
+    animation-play-state: paused;
   }
 
-  @keyframes pulse {
-    0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6); }
-    70% { box-shadow: 0 0 0 12px rgba(74, 222, 128, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+  @keyframes ticker {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
   }
 
-  /* Smooth scrollbar */
-  .custom-scroll::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
-  }
-  
-  .custom-scroll::-webkit-scrollbar-track {
-    background: rgba(255,255,255,0.05);
-  }
-  
-  .custom-scroll::-webkit-scrollbar-thumb {
-    background: linear-gradient(to bottom, #BE3144, #E17564);
-    border-radius: 20px;
+  @media (prefers-reduced-motion: reduce) {
+    .ticker-track { animation: none; }
+    .ticker { overflow-x: auto; }
   }
 
-  /* Input Focus */
-  .input-focus {
-    transition: all 0.2s ease;
-  }
-  
-  .input-focus:focus {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(225, 117, 100, 0.2);
+  /* Biggest-moves strip: loops like the ticker, pauses for hover or keyboard focus. */
+  .carousel-track {
+    animation: ticker 36s linear infinite;
   }
 
-  /* Gradient Border Utility */
-  .border-gradient {
-    position: relative;
-    background: rgba(16, 28, 61, 0.75);
-    border: 1px solid transparent;
-    background-image: 
-      linear-gradient(rgba(16, 28, 61, 0.75), rgba(16, 28, 61, 0.75)),
-      linear-gradient(135deg, #BE3144 0%, #E17564 100%);
-    background-origin: border-box;
-    background-clip: padding-box, border-box;
+  /* Cards fade as they slide past the panel's sides instead of being cut off. */
+  .carousel {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
   }
 
-  .border-gradient-sm {
-    position: relative;
-    background: rgba(16, 28, 61, 0.5);
-    border: 1px solid transparent;
-    background-image: 
-      linear-gradient(rgba(16, 28, 61, 0.5), rgba(16, 28, 61, 0.5)),
-      linear-gradient(135deg, #BE3144 0%, #E17564 100%);
-    background-origin: border-box;
-    background-clip: padding-box, border-box;
+  .carousel:hover .carousel-track,
+  .carousel:focus-within .carousel-track {
+    animation-play-state: paused;
+  }
+
+  /* Raised cards: a deep navy shadow lifts them off the white panel. */
+  .mover-card {
+    box-shadow:
+      0 2px 4px rgb(9 18 44 / 0.12),
+      0 24px 36px -14px rgb(9 18 44 / 0.55);
+    transition: transform 200ms ease, box-shadow 200ms ease;
+  }
+
+  .mover-card:hover,
+  .mover-card:focus-visible {
+    transform: translateY(-6px);
+    box-shadow:
+      0 4px 8px rgb(9 18 44 / 0.14),
+      0 32px 44px -14px rgb(9 18 44 / 0.6);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .carousel-track { animation: none; }
+    .carousel { overflow-x: auto; }
+    .carousel-dup { display: none; }
+    .mover-card { transition: none; }
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }

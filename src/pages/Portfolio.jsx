@@ -1,11 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import {
-  TrendingUp, TrendingDown, ShieldCheck, Wallet, DollarSign,
-  Plus, Download, Search, Trash2, PieChart, X, Loader2,
-} from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { ArrowDown, ArrowUp, Download, Loader2, Plus, Search, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,144 +8,119 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { PageLoader, ErrorState } from '@/components/StateViews';
+import { SegmentedBar, Sparkline } from '@/components/charts';
+import StatusBadge from '@/components/StatusBadge';
 import usePortfolio from '@/hooks/usePortfolio';
+import useQuotes from '@/hooks/useQuotes';
 import { addHolding, deleteHolding } from '@/api/portfolio';
 import { getQuote } from '@/api/market';
 import { exportCsv, exportPdf } from '@/api/exportApi';
-import { formatPKR, formatPct, toNumber } from '@/lib/format';
+import { formatPKR, formatPct, formatPrice, formatSignedPKR, toNumber } from '@/lib/format';
+import { STATUS, sectorColor, statusKey } from '@/lib/status';
 
-// Fixed status colors, independent of the brand palette.
-const STATUS_STYLE = {
-  Halal: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-  Doubtful: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
-  Haram: 'bg-red-500/15 text-red-400 border-red-500/30',
-};
+const COLUMNS = [
+  { key: 'symbol', label: 'Stock', align: 'left' },
+  { key: 'shares', label: 'Shares', align: 'right' },
+  { key: 'avgCost', label: 'Avg cost', align: 'right', className: 'hidden lg:table-cell' },
+  { key: 'currentPrice', label: 'Price', align: 'right', className: 'hidden md:table-cell' },
+  { key: 'trend', label: '30 days', align: 'right', sortable: false, className: 'hidden xl:table-cell' },
+  { key: 'value', label: 'Value', align: 'right' },
+  { key: 'pnl', label: 'P&L', align: 'right' },
+  { key: 'status', label: 'Shariah', align: 'left', className: 'hidden sm:table-cell' },
+];
 
-function StatCard({ title, value, subValue, change, trend, icon }) {
-  return (
-    <Card className="hover-lift transition-all">
-      <CardContent className="p-6">
-        <div className="flex justify-between items-start">
-          <div>
-            <p className="text-sm text-muted-foreground">{title}</p>
-            <p className="text-3xl font-bold font-mono mt-2">{value}</p>
-            {subValue && <p className="text-sm text-muted-foreground mt-1">{subValue}</p>}
-          </div>
-          <div className="w-11 h-11 rounded-2xl bg-primary/10 flex items-center justify-center">{icon}</div>
-        </div>
-        {change && (
-          <div className={`flex items-center gap-1.5 mt-4 text-sm font-medium ${trend === 'up' ? 'text-emerald-400' : 'text-red-400'}`}>
-            {trend === 'up' ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
-            {change}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function HoldingsRow({ holding, onDelete, deleting }) {
+function HoldingsRow({ holding, spark, onDelete, deleting }) {
   const pnl = toNumber(holding.gainLoss);
   const pnlPct = toNumber(holding.gainLossPercentage);
+  const tone = pnl >= 0 ? 'text-gain' : 'text-loss';
 
   return (
-    <tr className="border-b border-border/60 hover:bg-muted/50 transition-colors group whitespace-nowrap">
-      <td className="p-4">
+    <tr className="group hover:bg-muted/50 whitespace-nowrap">
+      <td className="px-5 py-3 sm:px-6">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-pink/20 flex items-center justify-center font-mono font-bold">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-frame text-[11px] font-semibold text-white">
             {holding.symbol.substring(0, 2)}
-          </div>
-          <div>
-            <p className="font-semibold font-mono">{holding.symbol}</p>
-            <p className="text-xs text-muted-foreground line-clamp-1">{holding.companyName}</p>
+          </span>
+          <div className="min-w-0">
+            <p className="font-medium">{holding.symbol}</p>
+            <p className="max-w-[7.5rem] truncate text-xs text-muted-foreground sm:max-w-[12rem]">{holding.companyName}</p>
           </div>
         </div>
       </td>
-      <td className="p-4 font-mono">{toNumber(holding.shares).toLocaleString()}</td>
-      <td className="p-4 font-mono">{formatPKR(holding.avgCost)}</td>
-      <td className="p-4 font-mono">{formatPKR(holding.currentPrice)}</td>
-      <td className="p-4 font-mono">{formatPKR(holding.investedAmount)}</td>
-      <td className="p-4 font-mono font-semibold">{formatPKR(holding.currentValue)}</td>
-      <td className={`p-4 font-medium ${pnl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-        {pnl >= 0 ? '+' : '-'}{formatPKR(Math.abs(pnl))}
+      <td className="px-5 py-3 text-right sm:px-6">{toNumber(holding.shares).toLocaleString()}</td>
+      <td className="hidden px-5 py-3 text-right text-muted-foreground lg:table-cell sm:px-6">{formatPrice(holding.avgCost)}</td>
+      <td className="hidden px-5 py-3 text-right md:table-cell sm:px-6">{formatPrice(holding.currentPrice)}</td>
+      <td className="hidden px-5 py-3 xl:table-cell sm:px-6"><Sparkline data={spark} width={96} height={28} className="ml-auto" /></td>
+      <td className="px-5 py-3 text-right font-medium sm:px-6">{formatPKR(holding.currentValue)}</td>
+      <td className={`px-5 py-3 text-right sm:px-6 ${tone}`}>
+        {formatSignedPKR(pnl)}
+        <span className="block text-xs">{formatPct(pnlPct)}</span>
       </td>
-      <td className={`p-4 font-medium ${pnlPct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{formatPct(pnlPct)}</td>
-      <td className="p-4">
-        <Badge variant="outline" className={STATUS_STYLE[holding.shariahStatus] || STATUS_STYLE.Doubtful}>{holding.shariahStatus}</Badge>
-      </td>
-      <td className="p-4">
+      <td className="hidden px-5 py-3 sm:table-cell sm:px-6"><StatusBadge status={holding.shariahStatus} /></td>
+      <td className="px-3 py-3 text-right">
         <Button
           variant="ghost"
           size="icon"
           onClick={() => onDelete(holding)}
           disabled={deleting}
-          aria-label={`Delete ${holding.symbol}`}
-          className="h-8 w-8 text-red-400 hover:bg-red-500/10 opacity-60 group-hover:opacity-100"
+          aria-label={`Remove ${holding.symbol}`}
+          className="h-8 w-8 text-muted-foreground hover:bg-loss/10 hover:text-loss sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
         >
-          {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+          {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
         </Button>
       </td>
     </tr>
   );
 }
 
-function AssetAllocation({ holdings }) {
-  const totalValue = holdings.reduce((sum, h) => sum + toNumber(h.currentValue), 0);
-  const halalValue = holdings
-    .filter((h) => h.shariahStatus === 'Halal')
-    .reduce((sum, h) => sum + toNumber(h.currentValue), 0);
-  const halalPercent = totalValue ? (halalValue / totalValue) * 100 : 0;
+function Legend({ parts, withIcon, total }) {
+  return (
+    <ul className="mt-4 space-y-2.5">
+      {parts.map((p) => {
+        const Icon = withIcon ? STATUS[p.key].icon : null;
+        return (
+          <li key={p.key} className="flex items-center justify-between text-sm">
+            <span className="flex items-center gap-2">
+              {Icon ? <Icon size={14} style={{ color: p.color }} aria-hidden="true" /> : <span className="h-2.5 w-2.5 rounded-sm" style={{ background: p.color }} aria-hidden="true" />}
+              {p.label}
+            </span>
+            <span className="text-muted-foreground">{total ? ((p.value / total) * 100).toFixed(1) : 0}%</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
-  const sectorMap = holdings.reduce((acc, h) => {
-    const sector = h.sector || 'Other';
-    acc[sector] = (acc[sector] || 0) + toNumber(h.currentValue);
-    return acc;
-  }, {});
+function Allocation({ holdings, total }) {
+  const byStatus = ['halal', 'doubtful', 'haram'].map((key) => ({
+    key,
+    label: STATUS[key].label,
+    color: STATUS[key].hex,
+    value: holdings.filter((h) => statusKey(h.shariahStatus) === key).reduce((acc, h) => acc + toNumber(h.currentValue), 0),
+  }));
+  const sectorMap = {};
+  for (const h of holdings) sectorMap[h.sector || 'Other'] = (sectorMap[h.sector || 'Other'] || 0) + toNumber(h.currentValue);
   const sectors = Object.entries(sectorMap)
-    .map(([name, value]) => ({ name, value, percent: totalValue ? (value / totalValue) * 100 : 0 }))
+    .map(([label, value]) => ({ key: label, label, value, color: sectorColor(label) }))
     .sort((a, b) => b.value - a.value);
 
   return (
-    <div className="space-y-8">
-      <div className="flex justify-center py-4">
-        <div className="relative w-52 h-52">
-          <svg className="w-full h-full -rotate-90" viewBox="0 0 200 200">
-            <circle cx="100" cy="100" r="85" stroke="rgba(255,255,255,0.08)" strokeWidth="22" fill="none" />
-            <circle
-              cx="100" cy="100" r="85"
-              stroke="#E17564"
-              strokeWidth="22"
-              fill="none"
-              strokeDasharray={`${(halalPercent / 100) * 534} 534`}
-              strokeLinecap="round"
-            />
-          </svg>
-          <div className="absolute inset-0 flex items-center justify-center text-center">
-            <div>
-              <p className="text-5xl font-bold text-primary">{halalPercent.toFixed(0)}%</p>
-              <p className="text-sm text-muted-foreground">Halal</p>
-            </div>
-          </div>
-        </div>
+    <section className="panel p-5 sm:p-6" aria-labelledby="allocation-title">
+      <h2 id="allocation-title" className="font-display text-lg font-medium">Allocation</h2>
+      <div className="grid gap-x-10 md:grid-cols-2 2xl:grid-cols-1">
+      <div>
+      <h3 className="mt-6 text-sm font-medium">By Shariah status</h3>
+      <SegmentedBar className="mt-3" parts={byStatus} formatValue={formatPKR} label="Value by Shariah status" />
+      <Legend parts={byStatus} withIcon total={total} />
       </div>
-
-      <div className="space-y-4">
-        {sectors.map((sector) => (
-          <div key={sector.name}>
-            <div className="flex justify-between text-sm mb-1.5">
-              <span>{sector.name}</span>
-              <span className="font-mono">{sector.percent.toFixed(1)}%</span>
-            </div>
-            <div className="h-2 bg-muted rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-crimson via-pink to-primary rounded-full"
-                style={{ width: `${sector.percent}%` }}
-              />
-            </div>
-          </div>
-        ))}
+      <div>
+      <h3 className="mt-6 text-sm font-medium 2xl:mt-8">By sector</h3>
+      <SegmentedBar className="mt-3" parts={sectors} formatValue={formatPKR} label="Value by sector" />
+      <Legend parts={sectors} total={total} />
       </div>
-    </div>
+      </div>
+    </section>
   );
 }
 
@@ -224,7 +194,7 @@ function AddHoldingDialog({ open, onOpenChange, portfolioId, onAdded }) {
               <Input id="currentPrice" type="number" min="0" step="any" value={form.currentPrice} onChange={update('currentPrice')} placeholder="auto" />
             </div>
           </div>
-          {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+          {error && <p role="alert" className="text-sm text-loss">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={saving}>
@@ -240,6 +210,8 @@ function AddHoldingDialog({ open, onOpenChange, portfolioId, onAdded }) {
 export default function Portfolio() {
   const location = useLocation();
   const { portfolio, holdings, loading, error, reload } = usePortfolio();
+  const { quotes } = useQuotes();
+  const sparkBySymbol = useMemo(() => Object.fromEntries(quotes.map((q) => [q.symbol, q.sparkline])), [quotes]);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('symbol');
   const [sortOrder, setSortOrder] = useState('asc');
@@ -257,7 +229,6 @@ export default function Portfolio() {
       gainPct: cost ? ((value - cost) / cost) * 100 : 0,
       halalPct: value ? (halal.reduce((acc, h) => acc + toNumber(h.currentValue), 0) / value) * 100 : 0,
       halalCount: halal.length,
-      dividends: holdings.reduce((acc, h) => acc + toNumber(h.currentValue) * (toNumber(h.dividendYield) / 100), 0),
     };
   }, [holdings]);
 
@@ -267,6 +238,8 @@ export default function Portfolio() {
       if (sortBy === 'value') return toNumber(h.currentValue);
       if (sortBy === 'pnl') return toNumber(h.gainLoss);
       if (sortBy === 'shares') return toNumber(h.shares);
+      if (sortBy === 'avgCost' || sortBy === 'currentPrice') return toNumber(h[sortBy]);
+      if (sortBy === 'status') return statusKey(h.shariahStatus);
       return h[sortBy];
     };
     return holdings
@@ -312,131 +285,125 @@ export default function Portfolio() {
   if (loading && !portfolio) return <PageLoader />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
 
+  // Day change at live prices: shares x today's move per share.
+  const changeBySymbol = Object.fromEntries(quotes.map((q) => [q.symbol, q.change]));
+  const todayChange = holdings.reduce((acc, h) => acc + toNumber(h.shares) * toNumber(changeBySymbol[h.symbol]), 0);
+
+  const stats = [
+    { label: 'Market value', value: formatPKR(totals.value) },
+    { label: 'Total P&L', value: <span className={totals.gain >= 0 ? 'text-gain' : 'text-loss'}>{formatSignedPKR(totals.gain)}</span>, note: formatPct(totals.gainPct) },
+    { label: 'Halal share', value: `${totals.halalPct.toFixed(1)}%`, note: `${totals.halalCount} of ${holdings.length} holdings` },
+    { label: "Today's change", value: <span className={todayChange >= 0 ? 'text-gain' : 'text-loss'}>{formatSignedPKR(todayChange)}</span>, note: 'at live prices' },
+  ];
+
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div className="flex flex-col sm:flex-row justify-between items-start gap-6 mb-10">
+    <div className="mx-auto max-w-[1500px] space-y-4 p-4 sm:p-6 lg:px-8">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tighter flex items-center gap-4">
-            <Wallet className="text-primary" size={40} /> {portfolio.name}
-          </h1>
-          <p className="text-muted-foreground text-lg mt-2">Manage your Shariah-compliant investments</p>
+          <h2 className="font-display text-xl font-medium">{portfolio.name}</h2>
+          {portfolio.description && <p className="mt-1 text-sm text-muted-foreground">{portfolio.description}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" className="gap-2" onClick={() => handleExport(exportCsv)} disabled={!holdings.length}>
-            <Download size={16} /> CSV
+          <Button variant="outline" onClick={() => handleExport(exportCsv)} disabled={!holdings.length}>
+            <Download /> CSV
           </Button>
-          <Button variant="outline" className="gap-2" onClick={() => handleExport(exportPdf)} disabled={!holdings.length}>
-            <Download size={16} /> PDF
+          <Button variant="outline" onClick={() => handleExport(exportPdf)} disabled={!holdings.length}>
+            <Download /> PDF report
           </Button>
-          <Button size="lg" className="gap-2" onClick={() => setDialogOpen(true)}>
-            <Plus size={18} /> Add Holding
+          <Button onClick={() => setDialogOpen(true)}>
+            <Plus /> Add holding
           </Button>
         </div>
       </div>
 
-      {actionError && <p role="alert" className="mb-6 text-sm text-red-400">{actionError}</p>}
+      {actionError && <p role="alert" className="text-sm text-loss">{actionError}</p>}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-        <StatCard
-          title="Total Value"
-          value={formatPKR(totals.value)}
-          change={formatPct(totals.gainPct)}
-          trend={totals.gainPct >= 0 ? 'up' : 'down'}
-          icon={<DollarSign size={24} />}
-        />
-        <StatCard
-          title="Total P&L"
-          value={`${totals.gain >= 0 ? '+' : '-'}${formatPKR(Math.abs(totals.gain))}`}
-          change={formatPct(totals.gainPct)}
-          trend={totals.gainPct >= 0 ? 'up' : 'down'}
-          icon={<TrendingUp size={24} />}
-        />
-        <StatCard
-          title="Halal Compliance"
-          value={`${totals.halalPct.toFixed(0)}%`}
-          subValue={`${totals.halalCount} of ${holdings.length} holdings`}
-          icon={<ShieldCheck size={24} />}
-        />
-        <StatCard
-          title="Est. Dividends"
-          value={formatPKR(totals.dividends)}
-          subValue="Annual, from dividend yield"
-          icon={<Wallet size={24} />}
-        />
-      </div>
+      <dl className="panel grid grid-cols-2 lg:grid-cols-4 lg:divide-x divide-border">
+        {stats.map((s) => (
+          <div key={s.label} className="p-5">
+            <dt className="text-sm text-muted-foreground">{s.label}</dt>
+            <dd className="mt-2 flex flex-wrap items-baseline gap-x-2">
+              <span className="figure text-2xl sm:text-[28px] font-medium">{s.value}</span>
+              {s.note && <span className="text-xs text-muted-foreground">{s.note}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8">
-          <Card>
-            <CardHeader>
-              <div className="flex flex-col sm:flex-row justify-between gap-4">
-                <CardTitle>Holdings</CardTitle>
-                <div className="relative flex-1 max-w-sm">
-                  <Search size={16} className="absolute left-3 top-3 text-muted-foreground" />
-                  <input
-                    type="text"
-                    placeholder="Search by symbol or company..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-10 pr-10 py-2.5 bg-muted border border-transparent rounded-xl text-sm focus:outline-none focus:border-primary card-gradient-border hover-lift"
-                  />
-                  {searchTerm && (
-                    <button onClick={() => setSearchTerm('')} className="absolute right-3 top-3" aria-label="Clear search">
-                      <X size={16} />
-                    </button>
-                  )}
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {holdings.length === 0 ? (
-                <div className="text-center py-16 space-y-4">
-                  <p className="text-muted-foreground">Your portfolio is empty.</p>
-                  <Button onClick={() => setDialogOpen(true)} className="gap-2"><Plus size={16} /> Add your first holding</Button>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[900px]">
-                    <thead>
-                      <tr className="border-b text-left text-sm text-muted-foreground">
-                        <th className="p-4 cursor-pointer hover:text-foreground" onClick={() => handleSort('symbol')}>Symbol</th>
-                        <th className="p-4 cursor-pointer hover:text-foreground" onClick={() => handleSort('shares')}>Shares</th>
-                        <th className="p-4">Avg Cost</th>
-                        <th className="p-4">Current</th>
-                        <th className="p-4">Investment</th>
-                        <th className="p-4 cursor-pointer hover:text-foreground" onClick={() => handleSort('value')}>Market Value</th>
-                        <th className="p-4 cursor-pointer hover:text-foreground" onClick={() => handleSort('pnl')}>P&amp;L</th>
-                        <th className="p-4">P&amp;L %</th>
-                        <th className="p-4">Status</th>
-                        <th className="p-4"><span className="sr-only">Actions</span></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredHoldings.map((holding) => (
-                        <HoldingsRow
-                          key={holding.id}
-                          holding={holding}
-                          onDelete={handleDelete}
-                          deleting={deletingId === holding.id}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+      <div className="grid gap-4 2xl:grid-cols-12">
+        <section className="panel min-w-0 2xl:col-span-8" aria-labelledby="holdings-title">
+          <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <h2 id="holdings-title" className="font-display text-lg font-medium">
+              Holdings <span className="text-muted-foreground font-normal">{holdings.length}</span>
+            </h2>
+            <div className="relative sm:w-72">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="text"
+                placeholder="Search symbol or company"
+                aria-label="Search holdings"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="h-9 w-full rounded-full bg-muted pl-9 pr-9 text-sm placeholder:text-muted-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-ring/40"
+              />
+              {searchTerm && (
+                <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-label="Clear search">
+                  <X size={15} />
+                </button>
               )}
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </div>
 
-        <div className="lg:col-span-4">
-          <Card className="h-full">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2"><PieChart size={18} /> Asset Allocation</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <AssetAllocation holdings={holdings} />
-            </CardContent>
-          </Card>
+          {holdings.length === 0 ? (
+            <div className="space-y-4 border-t border-border px-6 py-16 text-center">
+              <p className="text-muted-foreground">Your portfolio is empty. Add a PSX stock to see its value and Shariah status.</p>
+              <Button onClick={() => setDialogOpen(true)}><Plus /> Add holding</Button>
+            </div>
+          ) : (
+            <div className="relative overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-y border-border bg-muted/60 text-xs text-muted-foreground">
+                    {COLUMNS.map((c) => {
+                      const active = sortBy === c.key;
+                      const Arrow = sortOrder === 'asc' ? ArrowUp : ArrowDown;
+                      return (
+                        <th
+                          key={c.key}
+                          scope="col"
+                          aria-sort={active ? (sortOrder === 'asc' ? 'ascending' : 'descending') : undefined}
+                          className={`whitespace-nowrap px-5 py-2.5 font-medium sm:px-6 ${c.align === 'right' ? 'text-right' : 'text-left'} ${c.className ?? ''}`}
+                        >
+                          {c.sortable === false ? c.label : (
+                            <button type="button" onClick={() => handleSort(c.key)} className={`inline-flex items-center gap-1 hover:text-foreground ${active ? 'text-foreground' : ''}`}>
+                              {c.label}
+                              {active && <Arrow size={12} aria-hidden="true" />}
+                            </button>
+                          )}
+                        </th>
+                      );
+                    })}
+                    <th scope="col"><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredHoldings.map((holding) => (
+                    <HoldingsRow
+                      key={holding.id}
+                      holding={holding}
+                      spark={sparkBySymbol[holding.symbol]}
+                      onDelete={handleDelete}
+                      deleting={deletingId === holding.id}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <div className="2xl:col-span-4">
+          <Allocation holdings={holdings} total={totals.value} />
         </div>
       </div>
 

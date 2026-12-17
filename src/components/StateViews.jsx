@@ -12,7 +12,7 @@ export function PageLoader({ label = 'Loading…' }) {
 export function ErrorState({ message, onRetry }) {
   return (
     <div className="h-full min-h-[50vh] flex flex-col items-center justify-center gap-4 text-center p-6">
-      <AlertCircle className="text-red-400" size={32} />
+      <AlertCircle className="text-loss" size={32} />
       <div>
         <p className="font-semibold">Couldn&apos;t load this page</p>
         <p className="text-sm text-muted-foreground mt-1">{message}</p>

@@ -216,13 +216,16 @@ export const updateMarketData = async () => {
 
 export const getHistoricalData = async (symbol, days = 30) => {
   try {
+    // One point per day: the last price recorded that day (the feed refreshes many times a day).
     const result = await pool.query(
-      `SELECT symbol, price, change_percentage, volume, last_updated
-       FROM market_data
-       WHERE symbol = $1 AND last_updated >= NOW() - make_interval(days => $2)
-       ORDER BY last_updated DESC
-       LIMIT 100`,
-      [symbol.toUpperCase(), parseInt(days, 10) || 30]
+      `SELECT * FROM (
+         SELECT DISTINCT ON (last_updated::date) symbol, price, change_percentage, volume, last_updated
+         FROM market_data
+         WHERE symbol = $1 AND last_updated >= CURRENT_DATE - $2::int
+         ORDER BY last_updated::date, last_updated DESC
+       ) daily
+       ORDER BY last_updated ASC`,
+      [symbol.toUpperCase(), Math.min(Math.max(parseInt(days, 10) || 30, 1), 365)]
     );
 
     return result.rows.map(row => ({

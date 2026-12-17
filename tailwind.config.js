@@ -1,59 +1,43 @@
 /** @type {import('tailwindcss').Config} */
+const token = (name) => `color-mix(in srgb, var(--${name}) calc(<alpha-value> * 100%), transparent)`;
+
 export default {
-  darkMode: ["class"],
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ["Geist", "system-ui", "sans-serif"],
+        display: ["Outfit", "system-ui", "sans-serif"],
+      },
       colors: {
-        border: "color-mix(in srgb, var(--border) calc(<alpha-value> * 100%), transparent)",
-        input: "color-mix(in srgb, var(--input) calc(<alpha-value> * 100%), transparent)",
-        ring: "color-mix(in srgb, var(--ring) calc(<alpha-value> * 100%), transparent)",
-        background: "color-mix(in srgb, var(--background) calc(<alpha-value> * 100%), transparent)",
-        foreground: "color-mix(in srgb, var(--foreground) calc(<alpha-value> * 100%), transparent)",
-        primary: {
-          DEFAULT: "color-mix(in srgb, var(--primary) calc(<alpha-value> * 100%), transparent)",
-          foreground: "color-mix(in srgb, var(--primary-foreground) calc(<alpha-value> * 100%), transparent)",
-        },
-        secondary: {
-          DEFAULT: "color-mix(in srgb, var(--secondary) calc(<alpha-value> * 100%), transparent)",
-          foreground: "color-mix(in srgb, var(--secondary-foreground) calc(<alpha-value> * 100%), transparent)",
-        },
-        destructive: {
-          DEFAULT: "color-mix(in srgb, var(--destructive) calc(<alpha-value> * 100%), transparent)",
-          foreground: "color-mix(in srgb, var(--destructive-foreground) calc(<alpha-value> * 100%), transparent)",
-        },
-        muted: {
-          DEFAULT: "color-mix(in srgb, var(--muted) calc(<alpha-value> * 100%), transparent)",
-          foreground: "color-mix(in srgb, var(--muted-foreground) calc(<alpha-value> * 100%), transparent)",
-        },
-        accent: {
-          DEFAULT: "color-mix(in srgb, var(--accent) calc(<alpha-value> * 100%), transparent)",
-          foreground: "color-mix(in srgb, var(--accent-foreground) calc(<alpha-value> * 100%), transparent)",
-        },
-        popover: {
-          DEFAULT: "color-mix(in srgb, var(--popover) calc(<alpha-value> * 100%), transparent)",
-          foreground: "color-mix(in srgb, var(--popover-foreground) calc(<alpha-value> * 100%), transparent)",
-        },
-        card: {
-          DEFAULT: "color-mix(in srgb, var(--card) calc(<alpha-value> * 100%), transparent)",
-          foreground: "color-mix(in srgb, var(--card-foreground) calc(<alpha-value> * 100%), transparent)",
-        },
-        // HisaabAI custom colors
-        pink: "#BE3144",
-        crimson: "#872341",
-        halal: "#4ADE80",
-        doubtful: "#FACC15",
-        haram: "#EF4444",
+        border: token("border"),
+        input: token("input"),
+        ring: token("ring"),
+        background: token("background"),
+        foreground: token("foreground"),
+        primary: { DEFAULT: token("primary"), foreground: token("primary-foreground") },
+        secondary: { DEFAULT: token("secondary"), foreground: token("secondary-foreground") },
+        destructive: { DEFAULT: token("destructive"), foreground: token("destructive-foreground") },
+        muted: { DEFAULT: token("muted"), foreground: token("muted-foreground") },
+        accent: { DEFAULT: token("accent"), foreground: token("accent-foreground") },
+        popover: { DEFAULT: token("popover"), foreground: token("popover-foreground") },
+        card: { DEFAULT: token("card"), foreground: token("card-foreground") },
+        frame: { DEFAULT: token("frame"), raised: token("frame-raised") },
+        crimson: token("crimson"),
+        wine: token("wine"),
+        coral: token("coral"),
+        gain: token("gain"),
+        loss: token("loss"),
+        halal: token("halal"),
+        doubtful: token("doubtful"),
+        haram: token("haram"),
       },
       borderRadius: {
         lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        md: "calc(var(--radius) - 4px)",
+        sm: "calc(var(--radius) - 8px)",
       },
     },
   },
   plugins: [],
-}
+};

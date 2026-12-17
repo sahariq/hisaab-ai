@@ -17,3 +17,14 @@ export const greeting = (date = new Date()) => {
   if (h < 17) return 'Good afternoon';
   return 'Good evening';
 };
+
+const compact = new Intl.NumberFormat('en-PK', { notation: 'compact', maximumFractionDigits: 1 });
+/** 5234500 -> "5.2M" */
+export const formatCompact = (value) => compact.format(Number(value) || 0);
+
+const price = new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** 88.6 -> "88.60" (share prices keep paisa) */
+export const formatPrice = (value) => price.format(Number(value) || 0);
+
+/** Signed rupee change: 1500 -> "+Rs 1,500", -20 -> "-Rs 20" */
+export const formatSignedPKR = (value) => `${Number(value) >= 0 ? '+' : '-'}${formatPKR(Math.abs(Number(value) || 0))}`;

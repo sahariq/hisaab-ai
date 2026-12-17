@@ -1,120 +1,317 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  TrendingUp, TrendingDown, ShieldCheck, Plus, ExternalLink, Activity,
-  PieChart, Zap, Hand, Calculator, ArrowRight,
-} from 'lucide-react';
+import { HandCoins, Percent, Plus, TrendingUp } from 'lucide-react';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageLoader, ErrorState } from '@/components/StateViews';
-import { useAuth } from '@/auth/AuthContext';
+import { AreaChart, SegmentedBar, Sparkline } from '@/components/charts';
+import StatusBadge from '@/components/StatusBadge';
 import usePortfolio from '@/hooks/usePortfolio';
-import { getKMI30, getKSE100, getSectors, getTopMovers } from '@/api/market';
+import useQuotes from '@/hooks/useQuotes';
+import { getIndexHistory } from '@/api/market';
 import { calculate as calculatePurification } from '@/api/purification';
-import { formatPKR, formatPct, greeting, toNumber } from '@/lib/format';
+import { formatPKR, formatPct, formatPrice, formatSignedPKR, toNumber } from '@/lib/format';
+import { STATUS, sectorColor, statusKey } from '@/lib/status';
 
-// Fixed status colors, independent of the brand palette.
-const STATUS_BADGE = {
-  Halal: { className: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', label: 'Halal' },
-  Doubtful: { className: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30', label: 'Review' },
-  Haram: { className: 'bg-red-500/15 text-red-400 border-red-500/30', label: 'Haram' },
-};
+const RANGES = [
+  { key: '1M', days: 30 },
+  { key: '3M', days: 90 },
+  { key: '6M', days: 180 },
+  { key: '1Y', days: 365 },
+];
 
-function IndexChip({ index }) {
-  if (!index) return null;
-  const up = index.change >= 0;
+function StatTile({ icon: Icon, title, children }) {
   return (
-    <div className="flex items-center gap-3 bg-card border border-transparent px-5 py-3 rounded-xl card-gradient-border hover-lift">
-      <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-      <span className="font-mono font-medium">{index.name}</span>
-      <span className="font-mono text-xl font-semibold">{index.value.toLocaleString('en-PK', { maximumFractionDigits: 0 })}</span>
-      <span className={`font-mono flex items-center gap-1 ${up ? 'text-emerald-400' : 'text-red-400'}`}>
-        {up ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
-        {formatPct(index.changePercent)}
-      </span>
+    <div className="panel flex flex-col justify-between gap-4 p-5 sm:gap-6">
+      <p className="flex items-center gap-2.5 font-display text-[15px] font-medium">
+        <span className="grid h-7 w-7 place-items-center rounded-lg border border-border">
+          <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+        </span>
+        {title}
+      </p>
+      <div className="flex items-baseline gap-2">{children}</div>
     </div>
   );
 }
 
-function HoldingsRow({ holding }) {
-  const change = toNumber(holding.gainLossPercentage);
-  const badge = STATUS_BADGE[holding.shariahStatus] || STATUS_BADGE.Doubtful;
+function IndexPanel() {
+  const [range, setRange] = useState('6M');
+  const [series, setSeries] = useState(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    getIndexHistory('kmi30', 365)
+      .then((res) => setSeries(res.data.dataPoints))
+      .catch(() => setError(true));
+  }, []);
+
+  const points = useMemo(() => {
+    if (!series) return [];
+    const days = RANGES.find((r) => r.key === range).days;
+    const cutoff = new Date(series.at(-1).date).getTime() - days * 864e5; // measured back from the latest point
+    return series.filter((p) => new Date(p.date).getTime() >= cutoff);
+  }, [series, range]);
+
+  const last = points.at(-1)?.value;
+  const change = points.length > 1 ? ((last - points[0].value) / points[0].value) * 100 : 0;
 
   return (
-    <div className="flex items-center justify-between gap-4 p-4 hover:bg-white/5 rounded-2xl transition-colors">
-      <div className="flex items-center gap-4 min-w-0">
-        <div className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-primary/20 to-pink/20 flex items-center justify-center text-sm font-bold font-mono">
-          {holding.symbol.slice(0, 2)}
+    <section className="panel-dark p-5 sm:p-6" aria-labelledby="kmi-title">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 id="kmi-title" className="font-display text-xl font-medium">KMI-30 Shariah index</h2>
+          {last != null && (
+            <p className="mt-1 text-sm text-white/60">
+              <span className="text-white">{last.toLocaleString('en-PK', { maximumFractionDigits: 0 })}</span>
+              <span className={`ml-2 ${change >= 0 ? 'text-[#4ADE9B]' : 'text-[#FF7A7A]'}`}>
+                {change >= 0 ? '▲' : '▼'} {formatPct(change)}
+              </span>
+              <span className="ml-1">over {range}</span>
+            </p>
+          )}
         </div>
-        <div className="min-w-0">
-          <p className="font-semibold font-mono">{holding.symbol}</p>
-          <p className="text-xs text-muted-foreground truncate">{holding.companyName}</p>
+        <div className="pill-group bg-white/[0.08]" role="group" aria-label="Chart range">
+          {RANGES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => setRange(r.key)}
+              aria-pressed={range === r.key}
+              className={`pill ${range === r.key ? 'bg-white text-frame' : 'text-white/70 hover:text-white'}`}
+            >
+              {r.key}
+            </button>
+          ))}
         </div>
       </div>
-
-      <div className="text-right">
-        <p className="font-mono">{formatPKR(holding.currentValue)}</p>
-        <p className={`text-xs flex items-center justify-end gap-1 ${change >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-          {change >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-          {formatPct(change)}
-        </p>
+      <div className="mt-4">
+        {error ? (
+          <p className="py-24 text-center text-sm text-white/60">Index history is unavailable right now.</p>
+        ) : points.length > 1 ? (
+          <AreaChart
+            points={points}
+            height={250}
+            label="KMI-30 index"
+            formatValue={(v) => v.toLocaleString('en-PK', { maximumFractionDigits: 0 })}
+          />
+        ) : (
+          <div className="h-[250px]" />
+        )}
       </div>
-
-      <Badge variant="outline" className={`font-medium shrink-0 ${badge.className}`}>
-        <ShieldCheck size={14} className="mr-1" />
-        {badge.label}
-      </Badge>
-    </div>
+    </section>
   );
 }
 
-function HalalRing({ percent }) {
-  const circumference = 2 * Math.PI * 56;
+function PortfolioPanel({ stats, onAdd }) {
+  const parts = ['halal', 'doubtful', 'haram'].map((key) => ({
+    key,
+    label: STATUS[key].label,
+    value: stats.byStatus[key].value,
+    count: stats.byStatus[key].count,
+    color: STATUS[key].hex,
+  }));
+
   return (
-    <div className="relative w-40 h-40">
-      <svg className="w-full h-full -rotate-90" viewBox="0 0 128 128">
-        <circle cx="64" cy="64" r="56" stroke="rgba(255,255,255,0.08)" strokeWidth="14" fill="none" />
-        <circle
-          cx="64" cy="64" r="56"
-          stroke="#E17564"
-          strokeWidth="14"
-          fill="none"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - percent / 100)}
-          strokeLinecap="round"
+    <section className="panel flex h-full flex-col p-5 sm:p-6" aria-labelledby="portfolio-title">
+      <div className="flex items-center justify-between">
+        <h2 id="portfolio-title" className="font-display text-lg font-medium">My portfolio</h2>
+        <Button size="sm" onClick={onAdd}><Plus /> Add holding</Button>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <p className="figure text-[44px] leading-none font-medium">{formatPKR(stats.total)}</p>
+        <p className={`text-sm ${stats.gain >= 0 ? 'text-gain' : 'text-loss'}`}>{formatPct(stats.gainPct)} all time</p>
+      </div>
+
+      <h3 className="mt-8 text-sm font-medium">Value by Shariah status</h3>
+      <SegmentedBar className="mt-3" parts={parts} formatValue={formatPKR} label="Portfolio value by Shariah status" />
+      <ul className="mt-4 space-y-3">
+        {parts.map((p) => {
+          const Icon = STATUS[p.key].icon;
+          return (
+            <li key={p.key} className="flex items-center justify-between text-sm">
+              <span className="flex items-center gap-2">
+                <Icon size={15} style={{ color: p.color }} aria-hidden="true" />
+                {p.label}
+                <span className="text-xs text-muted-foreground">
+                  {stats.total ? Math.round((p.value / stats.total) * 100) : 0}%, {p.count} {p.count === 1 ? 'stock' : 'stocks'}
+                </span>
+              </span>
+              <span className="font-medium">{formatPKR(p.value)}</span>
+            </li>
+          );
+        })}
+      </ul>
+
+      <dl className="mt-8 grid grid-cols-3 gap-3 border-t border-border pt-6">
+        {[
+          ['Invested', formatPKR(stats.invested)],
+          ['Unrealised', formatSignedPKR(stats.gain)],
+          ['Holdings', stats.count],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-xs text-muted-foreground">{k}</dt>
+            <dd className="mt-1 text-sm font-medium">{v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-auto pt-8">
+        <Button asChild className="h-12 w-full text-[15px]">
+          <Link to="/portfolio">Manage portfolio</Link>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function SectorMix({ holdings, total }) {
+  const sectors = useMemo(() => {
+    const map = {};
+    for (const h of holdings) map[h.sector || 'Other'] = (map[h.sector || 'Other'] || 0) + toNumber(h.currentValue);
+    return Object.entries(map)
+      .map(([label, value]) => ({ label, value, color: sectorColor(label) }))
+      .sort((a, b) => b.value - a.value);
+  }, [holdings]);
+
+  return (
+    <section className="panel p-5 sm:p-6" aria-labelledby="sector-title">
+      <h2 id="sector-title" className="font-display text-lg font-medium">Sector mix</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{sectors.length} sectors across {holdings.length} holdings</p>
+      <SegmentedBar className="mt-5" parts={sectors} formatValue={formatPKR} label="Portfolio value by sector" />
+      <ul className="mt-5 space-y-3">
+        {sectors.map((s) => (
+          <li key={s.label} className="flex items-center justify-between text-sm">
+            <span className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} aria-hidden="true" />
+              {s.label}
+              <span className="text-xs text-muted-foreground">{total ? ((s.value / total) * 100).toFixed(0) : 0}%</span>
+            </span>
+            <span className="font-medium">{formatPKR(s.value)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function MoverCard({ quote: q, hidden = false }) {
+  const up = q.changePercent >= 0;
+  return (
+    <li aria-hidden={hidden || undefined}>
+      <Link
+        to={`/shariah?symbol=${q.symbol}`}
+        tabIndex={hidden ? -1 : undefined}
+        aria-label={`${q.symbol}, ${formatPrice(q.price)} rupees, ${formatPct(q.changePercent)} today. See its KMI screening.`}
+        className="mover-card panel-dark block w-48 rounded-[22px] p-4 ring-1 ring-white/[0.06]"
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-xs font-semibold">{q.symbol.slice(0, 2)}</span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium">{q.symbol}</p>
+            <p className="truncate text-[11px] text-white/55">{q.name}</p>
+          </div>
+        </div>
+        <Sparkline
+          data={q.sparkline}
+          width={160}
+          height={72}
+          className="mt-5"
+          colors={{ up: 'var(--coral)', down: 'var(--coral)' }}
         />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <p className="text-5xl font-bold text-primary">{Math.round(percent)}%</p>
-        <p className="text-xs text-muted-foreground flex items-center gap-1">
-          <ShieldCheck size={14} /> HALAL
+        <p className="mt-1 text-[10px] text-white/40">30 days</p>
+        <p className="figure mt-2 text-2xl font-medium">{formatPrice(q.price)}</p>
+        <p className={`text-xs ${up ? 'text-[#4ADE9B]' : 'text-[#FF7A7A]'}`}>
+          {up ? '▲' : '▼'} {formatPct(q.changePercent)} today
         </p>
+      </Link>
+    </li>
+  );
+}
+
+function Trending({ quotes }) {
+  const trending = useMemo(
+    () => [...quotes].sort((a, b) => Math.abs(b.changePercent) - Math.abs(a.changePercent)).slice(0, 6),
+    [quotes]
+  );
+  const breadth = {
+    up: quotes.filter((q) => q.changePercent > 0).length,
+    down: quotes.filter((q) => q.changePercent < 0).length,
+  };
+  return (
+    <section className="panel flex min-w-0 flex-col p-5 pb-0 sm:p-6 sm:pb-0" aria-labelledby="trending-title">
+      <div className="flex items-center justify-between">
+        <h2 id="trending-title" className="font-display text-lg font-medium">Biggest moves today</h2>
+        <Link to="/markets" className="text-sm text-muted-foreground hover:text-foreground">View all</Link>
       </div>
-    </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        <span className="text-gain">{breadth.up} rising</span>, <span className="text-loss">{breadth.down} falling</span> across {quotes.length} PSX stocks
+      </p>
+      <SegmentedBar
+        className="mt-4"
+        parts={[
+          { label: 'Rising', value: breadth.up, color: 'var(--gain)' },
+          { label: 'Falling', value: breadth.down, color: 'var(--loss)' },
+        ]}
+        label="Stocks rising and falling today"
+      />
+      {/* The strip is wider and taller than the panel, so the cards break out of its edges. */}
+      <div className="carousel no-scrollbar relative z-10 -mx-7 -mb-[64px] mt-auto overflow-hidden px-7 pb-12 pt-6 sm:-mx-8 sm:px-8">
+        <div className="carousel-track flex w-max">
+          <ul className="flex gap-3 pr-3">
+            {trending.map((q) => <MoverCard key={q.symbol} quote={q} />)}
+          </ul>
+          <ul className="carousel-dup flex gap-3 pr-3" aria-hidden="true">
+            {trending.map((q) => <MoverCard key={q.symbol} quote={q} hidden />)}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TopHoldings({ holdings }) {
+  return (
+    <section className="panel p-5 sm:p-6" aria-labelledby="holdings-title">
+      <div className="flex items-center justify-between">
+        <h2 id="holdings-title" className="font-display text-lg font-medium">Largest holdings</h2>
+        <Link to="/portfolio" className="text-sm text-muted-foreground hover:text-foreground">View all</Link>
+      </div>
+      {holdings.length === 0 ? (
+        <p className="mt-6 text-sm text-muted-foreground">
+          No holdings yet. <Link to="/portfolio" state={{ addHolding: true }} className="font-medium text-foreground underline">Add your first stock</Link>
+        </p>
+      ) : (
+        <ul className="mt-4 divide-y divide-border">
+          {holdings.map((h) => {
+            const pct = toNumber(h.gainLossPercentage);
+            return (
+              <li key={h.id} className="flex items-center gap-3 py-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-frame text-xs font-semibold text-white">
+                  {h.symbol.slice(0, 2)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{h.symbol}</p>
+                  <StatusBadge status={h.shariahStatus} className="mt-0.5" />
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-medium">{formatPKR(h.currentValue)}</p>
+                  <p className={`text-xs ${pct >= 0 ? 'text-gain' : 'text-loss'}`}>{formatPct(pct)}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
 export default function Dashboard() {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const { portfolio, holdings, loading, error, reload } = usePortfolio();
-  const [market, setMarket] = useState({ indices: [], movers: [], sectors: [] });
+  const { quotes } = useQuotes();
   const [purification, setPurification] = useState(null);
-
-  // Market widgets load independently so a slow feed never blocks the portfolio view.
-  useEffect(() => {
-    Promise.allSettled([getKSE100(), getKMI30(), getTopMovers(), getSectors()]).then(([kse, kmi, movers, sectors]) => {
-      const ok = (r) => (r.status === 'fulfilled' ? r.value.data : null);
-      const m = ok(movers);
-      setMarket({
-        indices: [ok(kse), ok(kmi)].filter(Boolean),
-        movers: m ? [...m.gainers.slice(0, 3), ...m.losers.slice(0, 2)] : [],
-        sectors: ok(sectors)?.sectors ?? [],
-      });
-    });
-  }, []);
 
   useEffect(() => {
     if (!portfolio) return;
@@ -126,14 +323,20 @@ export default function Dashboard() {
   const stats = useMemo(() => {
     const total = holdings.reduce((sum, h) => sum + toNumber(h.currentValue), 0);
     const invested = holdings.reduce((sum, h) => sum + toNumber(h.investedAmount), 0);
-    const halal = holdings.filter((h) => h.shariahStatus === 'Halal');
-    const halalValue = halal.reduce((sum, h) => sum + toNumber(h.currentValue), 0);
+    const byStatus = { halal: { value: 0, count: 0 }, doubtful: { value: 0, count: 0 }, haram: { value: 0, count: 0 } };
+    for (const h of holdings) {
+      const k = statusKey(h.shariahStatus);
+      byStatus[k].value += toNumber(h.currentValue);
+      byStatus[k].count += 1;
+    }
     return {
       total,
+      invested,
+      count: holdings.length,
       gain: total - invested,
       gainPct: invested ? ((total - invested) / invested) * 100 : 0,
-      halalPct: total ? (halalValue / total) * 100 : 0,
-      halalCount: halal.length,
+      halalPct: total ? (byStatus.halal.value / total) * 100 : 0,
+      byStatus,
       top: [...holdings].sort((a, b) => toNumber(b.currentValue) - toNumber(a.currentValue)).slice(0, 5),
     };
   }, [holdings]);
@@ -141,161 +344,39 @@ export default function Dashboard() {
   if (loading) return <PageLoader />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
 
-  const maxSectorMove = Math.max(1, ...market.sectors.map((s) => Math.abs(s.avgChange)));
+  const addHolding = () => navigate('/portfolio', { state: { addHolding: true } });
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start gap-6 mb-10">
-        <div>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tighter flex items-center gap-4">
-            {greeting()}, {user?.firstName} <Hand size={36} className="text-primary" />
-          </h1>
-          <p className="text-muted-foreground text-lg mt-2 flex items-center gap-2">
-            <Zap size={18} className="text-yellow-400" />
-            Your Shariah-compliant portfolio at a glance
-          </p>
-        </div>
-
-        <Button size="lg" className="gap-2" onClick={() => navigate('/portfolio', { state: { addHolding: true } })}>
-          <Plus size={18} /> Add Holding
-        </Button>
-      </div>
-
-      {/* Index tickers */}
-      <div className="flex flex-wrap gap-3 mb-8">
-        {market.indices.map((index) => <IndexChip key={index.name} index={index} />)}
-      </div>
-
-      {/* Portfolio Overview */}
-      <Card className="mb-8 overflow-hidden border-0 bg-gradient-to-br from-card to-card/70">
-        <CardContent className="p-6 sm:p-10">
-          <div className="flex flex-col lg:flex-row justify-between gap-12">
-            <div>
-              <p className="uppercase tracking-widest text-sm text-muted-foreground">Total Portfolio Value</p>
-              <p className="text-5xl sm:text-7xl font-bold tracking-tighter mt-4">{formatPKR(stats.total)}</p>
-              <p className={`text-xl sm:text-2xl mt-4 flex items-center gap-3 ${stats.gain >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                {stats.gain >= 0 ? <TrendingUp size={32} /> : <TrendingDown size={32} />}
-                {stats.gain >= 0 ? '+' : '-'}{formatPKR(Math.abs(stats.gain))} ({formatPct(stats.gainPct)}) all time
-              </p>
-            </div>
-
-            <div className="flex items-center gap-12">
-              <HalalRing percent={stats.halalPct} />
-              <div className="space-y-6">
-                <div>
-                  <p className="text-4xl font-semibold font-mono">{holdings.length}</p>
-                  <p className="text-sm text-muted-foreground">Holdings</p>
-                </div>
-                <div>
-                  <p className="text-4xl font-semibold font-mono">{stats.halalCount}/{holdings.length}</p>
-                  <p className="text-sm text-muted-foreground">Shariah Compliant</p>
-                </div>
-              </div>
-            </div>
+    <div className="mx-auto max-w-[1500px] p-4 sm:p-6 lg:px-8">
+      <div className="grid gap-4 xl:grid-cols-12">
+        <div className="space-y-4 xl:col-span-8">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatTile icon={TrendingUp} title="Total return">
+              <span className={`figure text-3xl font-medium ${stats.gain >= 0 ? '' : 'text-loss'}`}>{formatSignedPKR(stats.gain)}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium text-white ${stats.gain >= 0 ? 'bg-gain' : 'bg-loss'}`}>
+                {formatPct(stats.gainPct)}
+              </span>
+            </StatTile>
+            <StatTile icon={Percent} title="Halal share">
+              <span className="figure text-3xl font-medium">{stats.halalPct.toFixed(1)}%</span>
+              <span className="text-sm text-muted-foreground">of value</span>
+            </StatTile>
+            <StatTile icon={HandCoins} title="Purification due">
+              <span className="figure text-3xl font-medium">{formatPKR(purification?.totalPurification)}</span>
+              <span className="text-sm text-muted-foreground">for {purification?.year ?? new Date().getFullYear()}</span>
+            </StatTile>
           </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column */}
-        <div className="lg:col-span-7 space-y-6">
-          <Card>
-            <CardHeader>
-              <div className="flex justify-between items-center">
-                <CardTitle className="flex items-center gap-3">
-                  <TrendingUp className="text-primary" /> Top Holdings
-                </CardTitle>
-                <Button variant="ghost" size="sm" className="gap-2" asChild>
-                  <Link to="/portfolio">View All <ExternalLink size={14} /></Link>
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-1">
-              {stats.top.length === 0 ? (
-                <p className="text-sm text-muted-foreground p-4">
-                  No holdings yet. <Link to="/portfolio" state={{ addHolding: true }} className="text-primary underline">Add your first stock</Link>.
-                </p>
-              ) : (
-                stats.top.map((holding) => <HoldingsRow key={holding.id} holding={holding} />)
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-3">
-                <PieChart className="text-primary" /> Sector Performance Today
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {market.sectors.map((s) => (
-                <div key={s.sector} className="grid grid-cols-[7rem_1fr_4rem] items-center gap-3 text-sm">
-                  <span className="truncate">{s.sector}</span>
-                  <div className="h-2 bg-white/5 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${s.avgChange >= 0 ? 'bg-emerald-500' : 'bg-red-500'}`}
-                      style={{ width: `${(Math.abs(s.avgChange) / maxSectorMove) * 100}%` }}
-                    />
-                  </div>
-                  <span className={`font-mono text-right ${s.avgChange >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                    {formatPct(s.avgChange)}
-                  </span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+          <IndexPanel />
         </div>
 
-        {/* Right Column */}
-        <div className="lg:col-span-5 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-3">
-                <Calculator className="text-primary" /> Purification {purification?.year}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <p className="text-4xl font-bold font-mono">{formatPKR(purification?.totalPurification)}</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Impure dividend income to donate this year
-                </p>
-              </div>
-              <Button variant="outline" className="w-full gap-2" asChild>
-                <Link to="/shariah">Review compliance <ArrowRight size={16} /></Link>
-              </Button>
-            </CardContent>
-          </Card>
+        <div className="xl:col-span-4">
+          <PortfolioPanel stats={stats} onAdd={addHolding} />
+        </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-3">
-                <Activity className="text-primary" /> Today&apos;s Movers
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {market.movers.map((mover) => {
-                const up = mover.changePercent >= 0;
-                return (
-                  <div key={mover.symbol} className="flex justify-between items-center">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-white/5 flex items-center justify-center">
-                        {up ? <TrendingUp size={18} className="text-emerald-400" /> : <TrendingDown size={18} className="text-red-400" />}
-                      </div>
-                      <div>
-                        <p className="font-mono font-bold">{mover.symbol}</p>
-                        <p className="text-xs text-muted-foreground font-mono">{formatPKR(mover.price)}</p>
-                      </div>
-                    </div>
-                    <span className={`font-mono font-semibold ${up ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {formatPct(mover.changePercent)}
-                    </span>
-                  </div>
-                );
-              })}
-            </CardContent>
-          </Card>
+        <div className="grid gap-4 xl:col-span-12 lg:grid-cols-3">
+          <SectorMix holdings={holdings} total={stats.total} />
+          <Trending quotes={quotes} />
+          <TopHoldings holdings={stats.top} />
         </div>
       </div>
     </div>

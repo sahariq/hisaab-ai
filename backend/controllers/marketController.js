@@ -15,6 +15,7 @@ import {
 } from '../services/marketDataService.js';
 import { pool } from '../config/database.js';
 import logger from '../utils/logger.js';
+import { toAppStatus } from '../utils/shariahStatus.js';
 
 /**
  * GET /api/market/live/:symbol
@@ -300,5 +301,86 @@ export const getAllMarketData = async (req, res) => {
       success: false,
       message: 'Error fetching market data'
     });
+  }
+};
+
+const INDEX_SOURCES = {
+  kse100: { name: 'KSE-100', live: getKSE100Index },
+  kmi30: { name: 'KMI-30', live: getKMI30Index },
+};
+
+/**
+ * GET /api/market/index-history/:index?days=180
+ * Daily closes for KSE-100 or KMI-30, oldest first, ending with today's live value.
+ */
+export const getIndexHistory = async (req, res) => {
+  const source = INDEX_SOURCES[String(req.params.index).toLowerCase()];
+  if (!source) {
+    return res.status(404).json({ success: false, message: 'Unknown index. Use kse100 or kmi30.' });
+  }
+  const days = Math.min(Math.max(parseInt(req.query.days, 10) || 180, 7), 365);
+
+  try {
+    const [{ rows }, live] = await Promise.all([
+      pool.query(
+        `SELECT date, value FROM index_history
+         WHERE index_name = $1 AND date >= CURRENT_DATE - $2::int AND date < CURRENT_DATE
+         ORDER BY date ASC`,
+        [source.name, days]
+      ),
+      source.live(),
+    ]);
+    const dataPoints = rows.map((r) => ({ date: r.date, value: +r.value }));
+    dataPoints.push({ date: new Date(), value: +live.index });
+
+    res.status(200).json({ success: true, data: { name: source.name, days, dataPoints } });
+  } catch (error) {
+    logger.error('Get index history error:', error);
+    res.status(500).json({ success: false, message: 'Error fetching index history' });
+  }
+};
+
+/**
+ * GET /api/market/quotes
+ * Every listed stock with its live quote, KMI screening status and a 30-day closing-price sparkline.
+ */
+export const getMarketQuotes = async (req, res) => {
+  try {
+    const { rows } = await pool.query(`
+      SELECT c.symbol, c.name, c.sector, sc.status AS shariah_status,
+             COALESCE(
+               (SELECT array_agg(d.price ORDER BY d.day)
+                FROM (
+                  SELECT DISTINCT ON (md.last_updated::date) md.last_updated::date AS day, md.price
+                  FROM market_data md
+                  WHERE md.symbol = c.symbol AND md.last_updated >= CURRENT_DATE - 30
+                  ORDER BY md.last_updated::date, md.last_updated DESC
+                ) d),
+               '{}'
+             ) AS sparkline
+      FROM companies c
+      LEFT JOIN shariah_checks sc ON sc.symbol = c.symbol
+      ORDER BY c.symbol
+    `);
+
+    const quotes = await Promise.all(rows.map(async (r) => {
+      const live = await getLivePrice(r.symbol).catch(() => null);
+      return {
+        symbol: r.symbol,
+        name: r.name,
+        sector: r.sector,
+        shariahStatus: r.shariah_status ? toAppStatus(r.shariah_status) : null,
+        price: live ? +live.currentPrice : null,
+        change: live ? +live.change : null,
+        changePercent: live ? +live.changePercent : null,
+        volume: live ? +live.volume : null,
+        sparkline: r.sparkline.map(Number),
+      };
+    }));
+
+    res.status(200).json({ success: true, data: quotes.filter((q) => q.price !== null) });
+  } catch (error) {
+    logger.error('Get market quotes error:', error);
+    res.status(500).json({ success: false, message: 'Error fetching market quotes' });
   }
 };

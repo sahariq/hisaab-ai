@@ -1,32 +1,25 @@
-import { useState } from 'react';
-import { CheckCircle, XCircle, HelpCircle, Loader2, Search } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { useCallback, useEffect, useState } from 'react';
+import { CircleCheck, CircleHelp, CircleX, Loader2, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import StatusBadge from '@/components/StatusBadge';
 import { checkSymbol } from '@/api/shariah';
 
-const STATUS_STYLE = {
-  HALAL: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-  DOUBTFUL: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
-  HARAM: 'bg-red-500/15 text-red-400 border-red-500/30',
-};
-
-const RESULT_ICON = {
-  pass: <CheckCircle size={16} className="text-emerald-400 shrink-0" />,
-  fail: <XCircle size={16} className="text-red-400 shrink-0" />,
-  missing: <HelpCircle size={16} className="text-muted-foreground shrink-0" />,
+const RESULT = {
+  pass: { icon: CircleCheck, className: 'text-halal', label: 'Pass' },
+  fail: { icon: CircleX, className: 'text-haram', label: 'Fail' },
+  missing: { icon: CircleHelp, className: 'text-muted-foreground', label: 'No data' },
 };
 
 const EXAMPLES = ['LUCK', 'PSO', 'FFC', 'MEBL', 'HBL'];
 
 /** Screen any PSX ticker and show the result of each KMI criterion. */
-export default function StockScreener() {
-  const [symbol, setSymbol] = useState('');
+export default function StockScreener({ initialSymbol = '' }) {
+  const [symbol, setSymbol] = useState(initialSymbol);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(initialSymbol));
 
-  const run = async (ticker) => {
+  const run = useCallback(async (ticker) => {
     const value = ticker.trim().toUpperCase();
     if (!value) return;
     setSymbol(value);
@@ -41,74 +34,91 @@ export default function StockScreener() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  // Screen the ticker passed in the URL (?symbol=) on mount; the parent re-keys us when it changes.
+  useEffect(() => {
+    if (!initialSymbol) return undefined;
+    let alive = true;
+    checkSymbol(initialSymbol.trim().toUpperCase()).then(
+      ({ data }) => alive && setResult(data),
+      (err) => alive && setError(err.message)
+    ).finally(() => alive && setLoading(false));
+    return () => { alive = false; };
+  }, [initialSymbol]);
+
+  const passed = result?.checks?.filter((c) => c.result === 'pass').length ?? 0;
 
   return (
-    <Card>
-      <CardContent className="p-6 space-y-5">
-        <div>
-          <h2 className="text-xl font-bold">Screen a stock</h2>
-          <p className="text-sm text-muted-foreground">Run any PSX ticker through the six KMI tests.</p>
+    <section className="panel p-5 sm:p-6" aria-labelledby="screener-title">
+      <h2 id="screener-title" className="font-display text-lg font-medium">Screen a stock</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Run any PSX ticker through the six KMI tests.</p>
+
+      <form className="mt-5 flex gap-2" onSubmit={(e) => { e.preventDefault(); run(symbol); }}>
+        <div className="relative flex-1">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <input
+            aria-label="Ticker symbol"
+            placeholder="e.g. PSO"
+            value={symbol}
+            onChange={(e) => setSymbol(e.target.value)}
+            className="h-10 w-full rounded-full bg-muted pl-9 pr-4 text-sm uppercase placeholder:normal-case placeholder:text-muted-foreground focus:bg-background focus:outline-none focus:ring-2 focus:ring-ring/40"
+          />
         </div>
+        <Button type="submit" disabled={loading || !symbol.trim()} className="w-24">
+          {loading ? <Loader2 className="animate-spin" /> : 'Screen'}
+        </Button>
+      </form>
 
-        <form className="flex gap-3" onSubmit={(e) => { e.preventDefault(); run(symbol); }}>
-          <div className="relative flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Ticker symbol"
-              placeholder="e.g. PSO"
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value)}
-              className="pl-10 rounded-xl uppercase"
-            />
-          </div>
-          <Button type="submit" disabled={loading || !symbol.trim()}>
-            {loading ? <Loader2 size={16} className="animate-spin" /> : 'Screen'}
-          </Button>
-        </form>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="mr-1 text-muted-foreground">Try</span>
+        {EXAMPLES.map((t) => (
+          <button key={t} type="button" onClick={() => run(t)} className="rounded-full border border-border px-2.5 py-1 font-medium hover:bg-muted">
+            {t}
+          </button>
+        ))}
+      </div>
 
-        <div className="flex flex-wrap gap-2 text-xs">
-          <span className="text-muted-foreground self-center">Try:</span>
-          {EXAMPLES.map((t) => (
-            <button key={t} type="button" onClick={() => run(t)} className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 font-mono">
-              {t}
-            </button>
-          ))}
-        </div>
+      {error && <p role="alert" className="mt-4 text-sm text-loss">{error}</p>}
 
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-
-        {result && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+      {result && (
+        <div className="mt-6" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-frame text-xs font-semibold text-white">{result.symbol.slice(0, 2)}</span>
               <div>
-                <p className="font-semibold font-mono text-lg">{result.symbol}</p>
-                <p className="text-xs text-muted-foreground">{result.companyName} · {result.sector}</p>
+                <p className="font-medium">{result.symbol}</p>
+                <p className="text-xs text-muted-foreground">{result.companyName}, {result.sector}</p>
               </div>
-              <span className={`px-3 py-1 rounded-lg text-sm font-medium border ${STATUS_STYLE[result.status] || ''}`}>
-                {result.status.charAt(0) + result.status.slice(1).toLowerCase()}
-              </span>
             </div>
-            <p className="text-sm text-muted-foreground">{result.reason}</p>
+            <div className="flex items-center gap-2">
+              {result.checks?.length > 0 && <span className="text-xs text-muted-foreground">{passed} of {result.checks.length} tests passed</span>}
+              <StatusBadge status={result.status} className="text-sm px-3 py-1" />
+            </div>
+          </div>
+          <p className="mt-3 text-sm text-muted-foreground">{result.reason}</p>
 
-            {result.checks?.length > 0 && (
-              <ul className="divide-y divide-border rounded-xl border border-border">
-                {result.checks.map((c) => (
-                  <li key={c.criterion} className="flex items-center justify-between gap-3 p-3 text-sm">
-                    <span className="flex items-center gap-2 min-w-0">
-                      {RESULT_ICON[c.result]}
+          {result.checks?.length > 0 && (
+            <ul className="mt-4 divide-y divide-border rounded-2xl border border-border">
+              {result.checks.map((c) => {
+                const r = RESULT[c.result] ?? RESULT.missing;
+                return (
+                  <li key={c.criterion} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <r.icon size={16} className={`shrink-0 ${r.className}`} aria-label={r.label} />
                       <span className="truncate">{c.criterion}</span>
                     </span>
-                    <span className="font-mono text-xs text-right whitespace-nowrap">
-                      {c.actual ?? 'no data'} <span className="text-muted-foreground">({c.limit})</span>
+                    <span className="whitespace-nowrap text-right text-xs">
+                      <span className="font-medium">{c.actual ?? 'no data'}</span>
+                      <span className="ml-1.5 text-muted-foreground">limit {c.limit}</span>
                     </span>
                   </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
