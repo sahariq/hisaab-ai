@@ -1,34 +1,20 @@
 import client from './client.js';
 
 // ── Portfolios ────────────────────────────────────────────────────────────────
-// GET /portfolio
 export const getPortfolios = () => client.get('/portfolio');
-
-// POST /portfolio
 export const createPortfolio = (body) => client.post('/portfolio', body);
-
-// GET /portfolio/:id
 export const getPortfolio = (id) => client.get(`/portfolio/${id}`);
-
-// PUT /portfolio/:id
 export const updatePortfolio = (id, body) => client.put(`/portfolio/${id}`, body);
-
-// DELETE /portfolio/:id
 export const deletePortfolio = (id) => client.delete(`/portfolio/${id}`);
 
-// GET /portfolio/:id/summary
-export const getPortfolioSummary = (id) => client.get(`/portfolio/${id}/summary`);
+// ── Holdings (nested under a portfolio) ───────────────────────────────────────
+export const getHoldings = (portfolioId) => client.get(`/portfolio/${portfolioId}/holdings`);
+export const addHolding = (portfolioId, body) => client.post(`/portfolio/${portfolioId}/holdings`, body);
+export const updateHolding = (portfolioId, holdingId, body) =>
+  client.put(`/portfolio/${portfolioId}/holdings/${holdingId}`, body);
+export const deleteHolding = (portfolioId, holdingId) =>
+  client.delete(`/portfolio/${portfolioId}/holdings/${holdingId}`);
 
-// ── Holdings ──────────────────────────────────────────────────────────────────
-// GET /holdings?portfolioId=:id
-export const getHoldings = (portfolioId) =>
-  client.get('/holdings', { params: { portfolioId } });
-
-// POST /holdings
-export const addHolding = (body) => client.post('/holdings', body);
-
-// PUT /holdings/:id
-export const updateHolding = (id, body) => client.put(`/holdings/${id}`, body);
-
-// DELETE /holdings/:id
-export const deleteHolding = (id) => client.delete(`/holdings/${id}`);
+// ── Analytics ─────────────────────────────────────────────────────────────────
+export const getDashboard = (portfolioId) => client.get(`/visualization/${portfolioId}/dashboard`);
+export const getAllocation = (portfolioId) => client.get(`/visualization/${portfolioId}/allocation`);

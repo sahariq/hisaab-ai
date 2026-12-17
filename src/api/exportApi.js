@@ -1,31 +1,23 @@
-import { getToken } from './client.js';
+import client, { getToken } from './client.js';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
-// Helper to trigger a file download via fetch (handles binary responses)
-const downloadFile = async (url, filename) => {
-  const res = await fetch(`${BASE_URL}${url}`, {
+// Exports are two-step: request a short-lived token, then download the file with it.
+const download = async (portfolioId, type) => {
+  const { data } = await client.get(`/export/portfolio/${portfolioId}/${type}`);
+  const res = await fetch(`${BASE_URL}/export/download/${data.token}`, {
     headers: { Authorization: `Bearer ${getToken()}` },
   });
-
-  if (!res.ok) {
-    const json = await res.json().catch(() => ({}));
-    throw new Error(json.message || 'Export failed');
-  }
+  if (!res.ok) throw new Error('Export failed');
 
   const blob = await res.blob();
-  const objectUrl = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = objectUrl;
-  a.download = filename;
+  a.href = url;
+  a.download = `hisaabai_portfolio_${portfolioId}.${type}`;
   a.click();
-  URL.revokeObjectURL(objectUrl);
+  URL.revokeObjectURL(url);
 };
 
-// GET /export/csv/:portfolioId
-export const exportCsv = (portfolioId) =>
-  downloadFile(`/export/csv/${portfolioId}`, `portfolio_${portfolioId}.csv`);
-
-// GET /export/pdf/:portfolioId
-export const exportPdf = (portfolioId) =>
-  downloadFile(`/export/pdf/${portfolioId}`, `portfolio_${portfolioId}.pdf`);
+export const exportCsv = (portfolioId) => download(portfolioId, 'csv');
+export const exportPdf = (portfolioId) => download(portfolioId, 'pdf');

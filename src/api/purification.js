@@ -1,12 +1,9 @@
 import client from './client.js';
 
-// GET /purification/calculate/:portfolioId
-export const calculate = (portfolioId) =>
-  client.get(`/purification/calculate/${portfolioId}`);
-
-// GET /purification/history/:portfolioId
-export const getHistory = (portfolioId) =>
-  client.get(`/purification/history/${portfolioId}`);
-
-// POST /purification/record  { portfolioId, amount, notes }
+export const calculate = (portfolioId, year) =>
+  client.get('/purification', { params: { portfolioId, year } });
+export const getDue = () => client.get('/purification/due');
+export const getHistory = () => client.get('/purification/history');
+export const getCharities = () => client.get('/purification/charities');
+// body: { portfolioId, year, charityName, receiptNumber, notes }
 export const recordPayment = (body) => client.post('/purification/record', body);

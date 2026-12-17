@@ -46,10 +46,12 @@ client.interceptors.request.use(
 client.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    if (error.response?.status === 401) {
-      // Token expired or invalid — clear and redirect to login
+    // Expired/invalid session: clear it and send the user to login
+    // (but not for the login request itself, which should just show its error).
+    const isAuthAttempt = /\/auth\/(login|register)$/.test(error.config?.url || '');
+    if (error.response?.status === 401 && !isAuthAttempt) {
       setToken(null);
-      window.location.href = '/login';
+      if (window.location.pathname !== '/login') window.location.assign('/login');
     }
 
     const message =

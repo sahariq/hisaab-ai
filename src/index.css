@@ -20,6 +20,13 @@
     /* Brand */
     --primary: #FF6370;
     --primary-foreground: #0F0608;
+    --secondary: #2A1A1E;
+    --secondary-foreground: #F5F5F5;
+    --destructive: #EF4444;
+    --destructive-foreground: #F5F5F5;
+    --popover: #1A0D12;
+    --popover-foreground: #F5F5F5;
+    --ring: #FF6370;
     --accent: #FEADF0;
     --accent-foreground: #0F0608;
     
