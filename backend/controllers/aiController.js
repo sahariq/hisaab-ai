@@ -1,4 +1,6 @@
 import pool from '../config/database.js';
+import logger from '../utils/logger.js';
+import { validateUserMessage, detectPromptInjection, REFUSAL_MESSAGE } from '../utils/promptGuard.js';
 import {
   detectContextType,
   extractSymbol,
@@ -23,15 +25,14 @@ import { checkRateLimit, getRateLimitStatus } from '../utils/rateLimiter.js';
 export const chatWithAI = async (req, res) => {
   try {
     const userId = req.user.userId;
-    const { message, conversationId, portfolioId } = req.body;
+    const { conversationId, portfolioId } = req.body;
 
-    // Validate input
-    if (!message || message.trim().length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Message cannot be empty'
-      });
+    // Validate input: length limit and invisible/control characters stripped
+    const validation = validateUserMessage(req.body.message);
+    if (!validation.ok) {
+      return res.status(400).json({ success: false, message: validation.error });
     }
+    const message = validation.message;
 
     // Check rate limit
     const rateLimitCheck = await checkRateLimit(userId, 'ai_chat');
@@ -41,6 +42,17 @@ export const chatWithAI = async (req, res) => {
         message: 'Rate limit exceeded. Please try again later.',
         retryAfter: rateLimitCheck.retryAfter,
         resetTime: new Date(rateLimitCheck.resetTime)
+      });
+    }
+
+    // Screen for prompt-injection attempts before any context is loaded or the model is called.
+    // Flagged messages are refused and never stored, so they can't be replayed via history.
+    const injection = detectPromptInjection(message);
+    if (injection.flagged) {
+      logger.warn('Prompt injection attempt blocked', { userId, reason: injection.reason, preview: message.slice(0, 80) });
+      return res.status(200).json({
+        success: true,
+        data: { conversationId: conversationId || null, message: REFUSAL_MESSAGE, source: 'guard', blocked: true }
       });
     }
 
@@ -164,8 +176,7 @@ export const chatWithAI = async (req, res) => {
     if (!aiResponse.success) {
       return res.status(500).json({
         success: false,
-        message: 'Error generating response',
-        error: aiResponse.error
+        message: 'Error generating response'
       });
     }
 

@@ -189,6 +189,7 @@ export default function AIInsights() {
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               placeholder="Ask about stocks, portfolio, Shariah compliance..."
+              maxLength={1000}
               className="resize-none min-h-[56px] max-h-32 bg-white/5 border border-white/10 focus:border-primary rounded-xl text-sm"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
